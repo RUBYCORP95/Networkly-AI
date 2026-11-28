@@ -142,9 +142,9 @@
   display: block;
   width: 100%;
   height: auto;
-  aspect-ratio: 1.05;
+  aspect-ratio: 1.2;
   object-fit: cover;
-  object-position: center 60%;
+  object-position: center;
 }
 
 .content {
@@ -326,7 +326,7 @@
   .coverCopy { padding: .45rem 0; }
   .coverByline { margin-top: 1.2rem; }
   .coverImage { margin-right: .45rem; }
-  .coverImage img { aspect-ratio: 1.48; object-position: center 66%; }
+  .coverImage img { aspect-ratio: 1.48; }
   .universeGrid, .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .productBody { padding: .65rem; }
   .filters > label:not(.check) { flex: 1 1 100%; }

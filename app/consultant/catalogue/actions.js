@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import { requireConsultant } from "../../../lib/auth/consultant";
 import { parseCents } from "../../../lib/crm/money.mjs";
-import { readCatalogueName } from "../../../lib/public-catalogue/model.mjs";
+import { readCatalogueContact, readCatalogueName } from "../../../lib/public-catalogue/model.mjs";
 import { createAdminSupabase } from "../../../lib/supabase/admin";
 import { createServerSupabase } from "../../../lib/supabase/server";
 
@@ -31,6 +31,9 @@ export async function configureCatalogue(form) {
     const name = readCatalogueName(form.get("catalogue_name"));
     if (name === null) redirect(path + "?result=name");
     changes = { name };
+  } else if (form.has("contact_email")) {
+    changes = readCatalogueContact(form);
+    if (!changes) redirect(path + "?result=contact");
   } else {
     const shipping = parseCents(form.get("shipping"));
     if (!Number.isSafeInteger(shipping)) redirect(path + "?result=invalid");

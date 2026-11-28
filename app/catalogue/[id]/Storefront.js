@@ -153,8 +153,9 @@ export default function Storefront({ id, token, products, name, consultant, cont
         <p className={styles.coverByline}>Présenté par <a href="#contact">{consultant}</a></p>
         <a className={styles.primaryLink} href="#produits">Explorer le catalogue</a>
       </div>
-      <figure className={styles.coverImage} aria-hidden="true">
-        <img src="/catalogue-assets/editorial.webp" alt="" width="1100" height="1375" fetchPriority="high" />
+      <figure className={styles.coverImage}>
+        <img src="/catalogue-assets/editorial.webp" alt="Parfums et soins Olfazeta sur des socles en pierre claire"
+          width="1200" height="900" fetchPriority="high" />
       </figure>
     </section>
 
