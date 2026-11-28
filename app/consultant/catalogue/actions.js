@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { requireConsultant } from "../../../lib/auth/consultant";
 import { parseCents } from "../../../lib/crm/money.mjs";
+import { readCatalogueName } from "../../../lib/public-catalogue/model.mjs";
 import { createAdminSupabase } from "../../../lib/supabase/admin";
 import { createServerSupabase } from "../../../lib/supabase/server";
 
@@ -18,11 +19,23 @@ export async function configureCatalogue(form) {
   const db = createAdminSupabase();
   const id = access.user.id;
   const catalogue = db.from("public_catalogues");
-  const initialize = form.get("initialize") === "yes";
-  const shipping = parseCents(form.get("shipping"));
-  if (!initialize && !Number.isSafeInteger(shipping)) redirect(path + "?result=invalid");
-  const { error } = initialize
-    ? await catalogue.upsert({ owner_id: id }, { onConflict: "owner_id", ignoreDuplicates: true })
-    : await catalogue.update({ shipping_cents: shipping }).eq("owner_id", id);
-  redirect(path + (error ? "?result=failed" : "?result=saved"));
+  if (form.get("initialize") === "yes") {
+    const name = readCatalogueName(form.get("catalogue_name") ?? "");
+    if (name === null) redirect(path + "?result=name");
+    const { error } = await catalogue.upsert({ owner_id: id, name }, { onConflict: "owner_id", ignoreDuplicates: true });
+    redirect(path + (error ? "?result=failed" : "?result=saved"));
+  }
+
+  let changes;
+  if (form.has("catalogue_name")) {
+    const name = readCatalogueName(form.get("catalogue_name"));
+    if (name === null) redirect(path + "?result=name");
+    changes = { name };
+  } else {
+    const shipping = parseCents(form.get("shipping"));
+    if (!Number.isSafeInteger(shipping)) redirect(path + "?result=invalid");
+    changes = { shipping_cents: shipping };
+  }
+  const { data, error } = await catalogue.update(changes).eq("owner_id", id).select("id").maybeSingle();
+  redirect(path + (error || !data ? "?result=failed" : "?result=saved"));
 }

@@ -30,7 +30,7 @@ export default async function Page({ params, searchParams }) {
   const { seller, context } = catalogue;
   return <main className={styles.store}>
     <Storefront key={id + (token ?? "")} id={id} token={token} products={products}
-      consultant={seller.name} context={context?.kind} />
+      name={catalogue.name} consultant={seller.name} context={context?.kind} />
     <footer id="contact" className={styles.footer}>
       <div className={styles.footerInner}>
         <div>

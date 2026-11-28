@@ -72,8 +72,13 @@
   font-size: clamp(1.7rem, 3vw, 2.5rem);
   letter-spacing: .075em;
   line-height: 1;
+  min-width: 0;
+  max-width: min(18rem, 31vw);
   text-decoration: none;
 }
+.store .wordmark[data-long-name] { font-size: clamp(1.18rem, 2.3vw, 1.85rem); line-height: 1.08; }
+.store:has(.wordmark[data-long-name]) :is(section[id], input[id], footer[id]) { scroll-margin-top: 8rem; }
+.tools { flex-shrink: 0; }
 .headerNav, .tools, .bag { display: flex; gap: clamp(.4rem, 1.55vw, 1.65rem); align-items: center; }
 .headerNav a, .tools a { text-decoration: none; }
 .headerNav a { padding: .6rem .15rem; }
@@ -315,6 +320,7 @@
 @media (max-width: 720px) {
   .store :is(section[id], input[id], footer[id]) { scroll-margin-top: 5rem; }
   .headerNav { display: none; }
+  .store .wordmark { max-width: 100%; }
   .hero { grid-template-columns: minmax(0, 1fr); gap: .8rem; }
   .hero h1 { font-size: clamp(4.1rem, 13vw, 7.35rem); }
   .coverCopy { padding: .45rem 0; }

@@ -22,7 +22,7 @@ const universes = [
 
 const pageSize = 24;
 
-export default function Storefront({ id, token, products, consultant, context }) {
+export default function Storefront({ id, token, products, name, consultant, context }) {
   const meeting = context === "meeting";
   const [universe, setUniverse] = useState("");
   const [limit, setLimit] = useState(pageSize);
@@ -128,7 +128,8 @@ export default function Storefront({ id, token, products, consultant, context })
   return <>
     <header className={styles.header}>
       <div className={styles.headerInner}>
-        <a href="#accueil" className={styles.wordmark} aria-label="TESAMI — Accueil du catalogue">TESAMI</a>
+        <a href="#accueil" className={styles.wordmark} data-long-name={name.length > 18 ? "" : undefined}
+          aria-label={name + " · Accueil du catalogue"}>{name}</a>
         <nav className={styles.headerNav} aria-label="Univers du catalogue">
           {universes.map(group => <a key={group.id} href="#produits"
             onClick={() => chooseUniverse(group.id)}>{group.label}</a>)}
