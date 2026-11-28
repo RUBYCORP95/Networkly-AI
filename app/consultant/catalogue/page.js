@@ -60,6 +60,7 @@ export default async function Page({ searchParams }) {
   return <main className={styles.page}>
     <Link href="/consultant">← Espace consultant</Link>
     <h1>Mon catalogue</h1>
+    {access.profile.is_admin && <p><Link href="/admin/catalogue?status=drafts">Voir les brouillons du catalogue</Link></p>}
     {Object.hasOwn(messages, result) && <p role="status">{messages[result]}</p>}
     {!seller.data && <p><Link href="/consultant/clients?view=settings">Renseigne tes coordonnées professionnelles</Link> pour ouvrir ton catalogue.</p>}
     {!config && seller.data && <form action={configureCatalogue} className={styles.form}>
