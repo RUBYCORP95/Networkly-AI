@@ -8,6 +8,7 @@ import { parseCents } from "../../../lib/crm/money.mjs";
 import { categories } from "../../../lib/public-catalogue/model.mjs";
 import { createAdminSupabase } from "../../../lib/supabase/admin";
 import { createServerSupabase } from "../../../lib/supabase/server";
+import { imageUrl, isProductId, publicationRequirements } from "./review.mjs";
 
 async function admin() {
   const access = await requireActiveUser(await createServerSupabase());
@@ -23,31 +24,43 @@ function done(result, product) {
 
 export async function saveProduct(form) {
   const db = await admin();
-  const id = String(form.get("id") ?? "");
-  if (id && !/^[1-9][0-9]{0,17}$/.test(id)) done("invalid");
+  const id = form.get("id");
+  const action = form.get("operation");
+  if ((id && !isProductId(id)) || !["draft", "publish"].includes(action)) {
+    return { errors: ["La fiche est invalide."] };
+  }
+
   const fields = { reference: 80, title: 180, format: 80, description: 3000,
     notes: 1000, photo_url: 1000, photo_alt: 200, source_note: 1000 };
   const product = Object.fromEntries(Object.keys(fields).map(key => [key, String(form.get(key) ?? "").trim()]));
-  if (Object.entries(fields).some(([key, limit]) => product[key].length > limit)) done("invalid", id);
   product.reference = product.reference.toUpperCase();
   product.category = String(form.get("category"));
   product.bottle = product.category === "parfums" ? String(form.get("bottle") ?? "") || null : null;
   product.unit_cents = parseCents(form.get("price"));
   product.available = form.get("available") === "on";
-  product.visible = form.get("visible") === "on";
-  product.verified = form.get("verified") === "on";
-  if (product.photo_url) {
-    let url;
-    try { url = new URL(product.photo_url); } catch { done("invalid", id); }
-    if (url.protocol !== "https:" || url.username || url.password) done("invalid", id);
+  product.visible = action === "publish";
+  product.verified = product.visible;
+
+  if (Object.entries(fields).some(([key, limit]) => product[key].length > limit) ||
+      !Object.hasOwn(categories, product.category) || !product.reference || !product.title ||
+      !Number.isSafeInteger(product.unit_cents) || ![null, "noir", "blanc", "mixte"].includes(product.bottle)) {
+    return { errors: ["Vérifie la référence, le nom, la catégorie, le prix et la longueur des champs."] };
   }
-  if (!Object.hasOwn(categories, product.category) || !product.reference || !product.title ||
-      !Number.isSafeInteger(product.unit_cents) || ![null, "noir", "blanc"].includes(product.bottle) ||
-      (product.visible && (!product.verified || !product.photo_url || !product.source_note || !product.description ||
-        (product.category === "parfums" && (!product.bottle || !product.notes))))) done("invalid", id);
+  if (product.visible) {
+    const errors = publicationRequirements(product);
+    if (form.get("verified") !== "on") errors.push("Confirme la vérification du prix, du visuel et de ses droits d’utilisation.");
+    if (errors.length) return { errors };
+  } else if (product.photo_url && !imageUrl(product.photo_url)) {
+    return { errors: ["L’adresse du visuel final doit être une URL HTTPS valide."] };
+  }
+
+  if (product.photo_url) product.photo_url = imageUrl(product.photo_url).href;
+
   const query = db.from("public_catalogue_products");
   const result = await (id ? query.update(product).eq("id", id) : query.insert(product)).select("id").maybeSingle();
-  done(result.error || !result.data ? "failed" : "saved", result.data?.id ?? id);
+  if (result.error?.code === "23505") return { errors: ["Cette référence est déjà utilisée."] };
+  if (result.error || !result.data) return { errors: ["Enregistrement impossible. Réessaie dans un instant."] };
+  return { id: result.data.id, result: product.visible ? "published" : "draft" };
 }
 
 export async function savePromo(form) {
