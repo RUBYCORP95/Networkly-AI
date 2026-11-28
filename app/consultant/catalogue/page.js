@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { requireConsultant } from "../../../lib/auth/consultant";
 import { parisDate } from "../../../lib/crm/dates.mjs";
 import { hostLinkActive } from "../../../lib/crm/hosts.mjs";
+import { defaultCatalogueName, maxCatalogueNameLength } from "../../../lib/public-catalogue/model.mjs";
 import { cataloguePath } from "../../../lib/public-catalogue/server";
 import { createAdminSupabase } from "../../../lib/supabase/admin";
 import { createServerSupabase } from "../../../lib/supabase/server";
@@ -16,8 +17,19 @@ const messages = {
   saved: "Catalogue enregistré.",
   seller: "Renseigne tes coordonnées professionnelles.",
   invalid: "Vérifie le montant de la livraison.",
+  name: "Le nom doit tenir sur une ligne et comporter au maximum 40 caractères.",
   failed: "Le catalogue n’a pas pu être enregistré.",
 };
+
+function CatalogueNameField({ name }) {
+  return <>
+    <label>Nom affiché
+      <input name="catalogue_name" type="text" maxLength={maxCatalogueNameLength} placeholder={defaultCatalogueName}
+        aria-describedby="catalogue-name-hint" defaultValue={name === defaultCatalogueName ? "" : name} />
+    </label>
+    <small id="catalogue-name-hint">Laisse ce champ vide pour afficher TESAMI.</small>
+  </>;
+}
 
 export default async function Page({ searchParams }) {
   const client = await createServerSupabase();
@@ -27,7 +39,7 @@ export default async function Page({ searchParams }) {
   const owner = access.user.id;
   const since = new Date(Date.now() - 29 * 86400000);
   const [catalogue, seller, hosts, counts] = await Promise.all([
-    db.from("public_catalogues").select("id,enabled,shipping_cents").eq("owner_id", owner).maybeSingle(),
+    db.from("public_catalogues").select("id,enabled,name,shipping_cents").eq("owner_id", owner).maybeSingle(),
     client.from("crm_seller_profiles").select("name").eq("owner_id", owner).maybeSingle(),
     client.from("crm_host_sessions").select("order_token,host_name,kind,status,starts_on,ends_on")
       .eq("owner_id", owner).eq("status", "active").order("starts_on", { ascending: false }),
@@ -48,11 +60,19 @@ export default async function Page({ searchParams }) {
     <h1>Mon catalogue</h1>
     {Object.hasOwn(messages, result) && <p role="status">{messages[result]}</p>}
     {!seller.data && <p><Link href="/consultant/clients?view=settings">Renseigne tes coordonnées professionnelles</Link> pour ouvrir ton catalogue.</p>}
-    {!config && seller.data && <form action={configureCatalogue}>
+    {!config && seller.data && <form action={configureCatalogue} className={styles.form}>
       <input type="hidden" name="initialize" value="yes" />
+      <CatalogueNameField />
       <button>Créer mon catalogue public</button>
     </form>}
     {config && <>
+      <section className={styles.panel}>
+        <h2>Nom du catalogue</h2>
+        <form action={configureCatalogue} className={styles.form}>
+          <CatalogueNameField name={config.name} />
+          <button>Enregistrer le nom</button>
+        </form>
+      </section>
       <section className={styles.panel}>
         <h2>Lien permanent</h2>
         {!config.enabled && <p>Ce catalogue a été désactivé par l’administration.</p>}
