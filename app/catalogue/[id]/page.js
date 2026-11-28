@@ -27,7 +27,7 @@ export default async function Page({ params, searchParams }) {
     if (data.length < pageSize) break;
   }
 
-  const { seller, context } = catalogue;
+  const { seller, contact, context } = catalogue;
   return <main className={styles.store}>
     <Storefront key={id + (token ?? "")} id={id} token={token} products={products}
       name={catalogue.name} consultant={seller.name} context={context?.kind} />
@@ -35,11 +35,11 @@ export default async function Page({ params, searchParams }) {
       <div className={styles.footerInner}>
         <div>
           <h2>Contacter {seller.name}</h2>
-          {seller.business && <p>{seller.business}</p>}
+          {contact.business && <p>{contact.business}</p>}
         </div>
         <div className={styles.footerLinks}>
-          <a href={"mailto:" + encodeURIComponent(seller.email)}>{seller.email}</a>
-          {seller.phone && <a href={"tel:" + seller.phone.replace(/[^+0-9]/g, "")}>{seller.phone}</a>}
+          <a href={"mailto:" + encodeURIComponent(contact.email)}>{contact.email}</a>
+          {contact.phone && <a href={"tel:" + contact.phone.replace(/[^+0-9]/g, "")}>{contact.phone}</a>}
         </div>
       </div>
     </footer>

@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { requireConsultant } from "../../../lib/auth/consultant";
 import { parisDate } from "../../../lib/crm/dates.mjs";
 import { hostLinkActive } from "../../../lib/crm/hosts.mjs";
-import { defaultCatalogueName, maxCatalogueNameLength } from "../../../lib/public-catalogue/model.mjs";
+import { catalogueContact, defaultCatalogueName, maxCatalogueNameLength } from "../../../lib/public-catalogue/model.mjs";
 import { cataloguePath } from "../../../lib/public-catalogue/server";
 import { createAdminSupabase } from "../../../lib/supabase/admin";
 import { createServerSupabase } from "../../../lib/supabase/server";
@@ -18,6 +18,7 @@ const messages = {
   seller: "Renseigne tes coordonnées professionnelles.",
   invalid: "Vérifie le montant de la livraison.",
   name: "Le nom doit tenir sur une ligne et comporter au maximum 40 caractères.",
+  contact: "Vérifie le format de l’adresse e-mail et du numéro de téléphone.",
   failed: "Le catalogue n’a pas pu être enregistré.",
 };
 
@@ -39,8 +40,8 @@ export default async function Page({ searchParams }) {
   const owner = access.user.id;
   const since = new Date(Date.now() - 29 * 86400000);
   const [catalogue, seller, hosts, counts] = await Promise.all([
-    db.from("public_catalogues").select("id,enabled,name,shipping_cents").eq("owner_id", owner).maybeSingle(),
-    client.from("crm_seller_profiles").select("name").eq("owner_id", owner).maybeSingle(),
+    db.from("public_catalogues").select("id,enabled,name,shipping_cents,contact_business,contact_email,contact_phone").eq("owner_id", owner).maybeSingle(),
+    client.from("crm_seller_profiles").select("business,email,phone").eq("owner_id", owner).maybeSingle(),
     client.from("crm_host_sessions").select("order_token,host_name,kind,status,starts_on,ends_on")
       .eq("owner_id", owner).eq("status", "active").order("starts_on", { ascending: false }),
     db.from("public_catalogue_daily").select("visits,orders").eq("owner_id", owner).gte("day", parisDate(since)),
@@ -48,6 +49,7 @@ export default async function Page({ searchParams }) {
   if (catalogue.error || seller.error || hosts.error || counts.error) throw new Error("Catalogue indisponible");
 
   const config = catalogue.data;
+  const contact = config && seller.data ? catalogueContact(config, seller.data) : null;
   const result = (await searchParams).result;
   const activeHosts = hosts.data.filter(host => hostLinkActive(host, parisDate()));
   const origin = process.env.VERCEL_ENV === "production" ? "https://app.tesami.fr" :
@@ -73,6 +75,21 @@ export default async function Page({ searchParams }) {
           <button>Enregistrer le nom</button>
         </form>
       </section>
+      {contact && <section className={styles.panel}>
+        <h2>Coordonnées publiques</h2>
+        <form action={configureCatalogue} className={styles.form}>
+          <label>Adresse e-mail
+            <input name="contact_email" type="email" autoComplete="email" maxLength={254} defaultValue={contact.email} required />
+          </label>
+          <label>Numéro de téléphone (facultatif)
+            <input name="contact_phone" type="tel" autoComplete="tel" maxLength={40} defaultValue={contact.phone} />
+          </label>
+          <label>Nom de société (facultatif)
+            <input name="contact_business" type="text" autoComplete="organization" maxLength={120} defaultValue={contact.business} />
+          </label>
+          <button>Enregistrer les coordonnées</button>
+        </form>
+      </section>}
       <section className={styles.panel}>
         <h2>Lien permanent</h2>
         {!config.enabled && <p>Ce catalogue a été désactivé par l’administration.</p>}
