@@ -340,3 +340,18 @@
   .bag { padding-inline: .6rem; }
   .product .row button { padding-inline: .6rem; }
 }
+
+.previewNotice {
+  padding: .6rem clamp(1rem, 5vw, 5rem);
+  background: #ebdbc0;
+  color: #381d21;
+}
+.previewNotice a { display: inline-block; margin-inline-start: 1rem; }
+.previewLabel { color: #59443b; font-size: .875rem; }
+.missingPhoto {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 3;
+  width: 100%;
+  color: #59443b;
+}

@@ -6,7 +6,7 @@ import { formatEuros } from "../../../lib/crm/money.mjs";
 import { categories } from "../../../lib/public-catalogue/model.mjs";
 import styles from "./catalogue.module.css";
 
-export default function ProductDetails({ product, onClose, onAdd, quantity, busy }) {
+export default function ProductDetails({ product, onClose, onAdd, quantity, busy, preview }) {
   const dialog = useRef(null);
 
   useEffect(() => {
@@ -18,7 +18,8 @@ export default function ProductDetails({ product, onClose, onAdd, quantity, busy
       <button type="button" className={styles.close} aria-label="Fermer la fiche"
         onClick={() => dialog.current.close()}><X size={21} aria-hidden="true" /></button>
       <div className={styles.dialogImage}>
-        <img src={product.photo_url} alt={product.photo_alt || product.title} referrerPolicy="no-referrer" />
+        {product.photo_url ? <img src={product.photo_url} alt={product.photo_alt || product.title} referrerPolicy="no-referrer" /> :
+          <span className={styles.missingPhoto}>Sans visuel</span>}
       </div>
       <div className={styles.dialogBody}>
         <p className={styles.kicker}>{categories[product.category]} · {product.reference}</p>
@@ -31,7 +32,8 @@ export default function ProductDetails({ product, onClose, onAdd, quantity, busy
         </div>}
         <div className={styles.row}>
           <strong>{formatEuros(product.unit_cents)}</strong>
-          {product.available ? <button type="button" disabled={busy || quantity >= 999}
+          {preview ? <a href={"/admin/catalogue?product=" + product.id + "#fiche"}>Modifier la fiche</a> :
+            product.available ? <button type="button" disabled={busy || quantity >= 999}
             onClick={onAdd}>{quantity ? "Ajouter au panier (" + quantity + ")" : "Ajouter au panier"}</button> :
             <span>Indisponible</span>}
         </div>

@@ -94,9 +94,12 @@ export default async function Page({ searchParams }) {
   return <main className={styles.page}>
     <Link href="/admin">← Administration</Link>
     <h1>Catalogue Chogan</h1>
-    <p><Link href={ownCatalogue.data ? cataloguePath(ownCatalogue.data.id) + "#produits" : "/consultant/catalogue"}>
-      {ownCatalogue.data ? "Ouvrir ma vitrine publique" : "Accéder à Mon catalogue"}
-    </Link></p>
+    <div className={styles.orderActions}>
+      {ownCatalogue.data && <Link href={cataloguePath(ownCatalogue.data.id) + "?apercu=1#produits"}>Aperçu de toutes les fiches</Link>}
+      <Link href={ownCatalogue.data ? cataloguePath(ownCatalogue.data.id) + "#produits" : "/consultant/catalogue"}>
+        {ownCatalogue.data ? "Ouvrir ma vitrine publique" : "Accéder à Mon catalogue"}
+      </Link>
+    </div>
     {Object.hasOwn(messages, params.result) && <p role="status">{messages[params.result]}</p>}
     <section className={styles.panel}>
       <h2>Produits</h2>

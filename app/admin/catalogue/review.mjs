@@ -1,20 +1,8 @@
+import { imageUrl } from "../../../lib/public-catalogue/visuals.mjs";
+export { imageUrl, importedPhoto } from "../../../lib/public-catalogue/visuals.mjs";
+
 export function isProductId(value) {
   return typeof value === "string" && /^[1-9][0-9]{0,17}$/.test(value);
-}
-
-export function imageUrl(value) {
-  try {
-    const url = new URL(value);
-    return url.protocol === "https:" && !url.username && !url.password ? url : null;
-  } catch {
-    return null;
-  }
-}
-
-export function importedPhoto(sourceNote) {
-  const entry = sourceNote?.match(/^Visuel source · (https:\/\/\S+)$/m)?.[1];
-  const url = imageUrl(entry);
-  return url?.hostname === "cdn.shopify.com" ? url.href : null;
 }
 
 export function publicationRequirements(product) {
