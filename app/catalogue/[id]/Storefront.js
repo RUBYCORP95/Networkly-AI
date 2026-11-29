@@ -22,7 +22,7 @@ const universes = [
 
 const pageSize = 24;
 
-export default function Storefront({ id, token, products, name, consultant, context }) {
+export default function Storefront({ id, token, products, name, consultant, context, preview }) {
   const meeting = context === "meeting";
   const [universe, setUniverse] = useState("");
   const [limit, setLimit] = useState(pageSize);
@@ -40,13 +40,14 @@ export default function Storefront({ id, token, products, name, consultant, cont
   const [submitted, setSubmitted] = useState(false);
 
   useEffect(() => {
+    if (preview) return;
     const key = "tesami-visit-" + id;
     try {
       if (sessionStorage.getItem(key)) return;
       sessionStorage.setItem(key, "1");
     } catch {}
     void fetch("/catalogue/" + id + "/visite", { method: "POST", keepalive: true }).catch(() => {});
-  }, [id]);
+  }, [id, preview]);
 
   const activeUniverse = universes.find(group => group.id === universe);
   const categoryKeys = activeUniverse?.categories ?? Object.keys(categories);
@@ -138,9 +139,9 @@ export default function Storefront({ id, token, products, name, consultant, cont
           <a href="#recherche" className={styles.searchLink} aria-label="Rechercher dans le catalogue">
             <Search size={21} aria-hidden="true" />
           </a>
-          <a href="#panier" className={styles.bag} aria-label={itemCount ? "Panier, " + itemCount + " articles" : "Panier"}>
+          {!preview && <a href="#panier" className={styles.bag} aria-label={itemCount ? "Panier, " + itemCount + " articles" : "Panier"}>
             <ShoppingBag size={19} aria-hidden="true" /><span>Panier</span>{itemCount > 0 && <span>{itemCount}</span>}
-          </a>
+          </a>}
         </div>
       </div>
     </header>
@@ -197,7 +198,8 @@ export default function Storefront({ id, token, products, name, consultant, cont
           {filtered.slice(0, limit).map(product => <article key={product.id} className={styles.product}>
             <button type="button" className={styles.productPhoto} onClick={() => setSelected(product)}
               aria-label={"Voir la fiche de " + product.title + (product.format ? " " + product.format : "")}>
-              <img src={product.photo_url} alt={product.photo_alt || product.title} loading="lazy" referrerPolicy="no-referrer" />
+              {product.photo_url ? <img src={product.photo_url} alt={product.photo_alt || product.title}
+                loading="lazy" referrerPolicy="no-referrer" /> : <span className={styles.missingPhoto}>Sans visuel</span>}
             </button>
             <div className={styles.productBody}>
               <small className={styles.kicker}>{categories[product.category]} · {product.reference}</small>
@@ -205,7 +207,8 @@ export default function Storefront({ id, token, products, name, consultant, cont
               {product.format && <p>{product.format}</p>}
               <div className={styles.row}>
                 <strong>{formatEuros(product.unit_cents)}</strong>
-                {product.available ? <button type="button" disabled={busy || quantities[product.id] >= 999}
+                {preview ? <span className={styles.previewLabel}>{product.preview_label}</span> :
+                  product.available ? <button type="button" disabled={busy || quantities[product.id] >= 999}
                   aria-label={"Ajouter " + product.title + " au panier"}
                   onClick={() => quantity(product.id, (quantities[product.id] ?? 0) + 1)}>
                   Ajouter{quantities[product.id] ? " (" + quantities[product.id] + ")" : ""}
@@ -218,7 +221,7 @@ export default function Storefront({ id, token, products, name, consultant, cont
           onClick={() => setLimit(count => count + pageSize)}>Voir plus de produits</button>}
       </section>
 
-      <section id="panier" className={styles.checkout}>
+      {!preview && <section id="panier" className={styles.checkout}>
         <h2>Panier</h2>
         {submitted ? <p role="status">Votre commande a été transmise. Votre consultant vous contactera pour la suite et le paiement.</p>
           : !cart.length && <p>Votre panier est vide.</p>}
@@ -270,9 +273,9 @@ export default function Storefront({ id, token, products, name, consultant, cont
           </>}
         </>}
         {message && <p role="alert">{message}</p>}
-      </section>
+      </section>}
     </div>
-    <ProductDetails product={selected} onClose={() => setSelected(null)}
+    <ProductDetails preview={preview} product={selected} onClose={() => setSelected(null)}
       onAdd={() => quantity(selected.id, (quantities[selected.id] ?? 0) + 1)}
       quantity={quantities[selected?.id] ?? 0} busy={busy} />
   </>;
