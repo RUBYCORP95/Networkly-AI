@@ -1,4 +1,4 @@
-import { imageUrl } from "../../../lib/public-catalogue/visuals.mjs";
+import { imageUrl, importedPhoto } from "../../../lib/public-catalogue/visuals.mjs";
 export { imageUrl, importedPhoto } from "../../../lib/public-catalogue/visuals.mjs";
 
 export function isProductId(value) {
@@ -7,10 +7,15 @@ export function isProductId(value) {
 
 export function publicationRequirements(product) {
   const missing = [];
-  if (!imageUrl(product.photo_url)) missing.push("Choisis un visuel autorisé avec une adresse HTTPS.");
+  const photo = imageUrl(product.photo_url)?.href;
+  if (!photo) missing.push("Choisis un visuel autorisé avec une adresse HTTPS.");
   if (!product.source_note) missing.push("Renseigne la source du visuel et ses droits d’utilisation.");
-  if (product.category === "parfums" && !product.bottle) missing.push("Indique le flacon du parfum.");
-  if (product.category === "parfums" && !product.notes) missing.push("Renseigne les notes olfactives officielles.");
+  const supplierPhoto = /^Tarif et disponibilité · https:\/\/parfum-inspiration\.com\/products\/[a-z0-9-]+$/m.test(product.source_note) &&
+    photo === importedPhoto(product.source_note);
+  if (product.category === "parfums" && !supplierPhoto) {
+    if (!product.bottle) missing.push("Indique le flacon du parfum.");
+    if (!product.notes) missing.push("Renseigne les notes olfactives officielles.");
+  }
   return missing;
 }
 
