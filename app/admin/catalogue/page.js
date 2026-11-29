@@ -4,10 +4,13 @@ import { requireActiveUser } from "../../../lib/auth/active-user";
 import { createAdminSupabase } from "../../../lib/supabase/admin";
 import { createServerSupabase } from "../../../lib/supabase/server";
 import { hostUuid } from "../../../lib/crm/hosts.mjs";
+import { cataloguePath } from "../../../lib/public-catalogue/server";
+import { catalogueVisualPath, catalogueVisualUrl } from "../../../lib/public-catalogue/visuals.mjs";
 import styles from "../../consultant/consultant.module.css";
 import { savePromo, toggleCatalogue } from "./actions";
 import ProductForm from "./ProductForm";
-import { catalogueAdminUrl, isProductId } from "./review.mjs";
+import { catalogueAdminUrl, imageUrl, isProductId } from "./review.mjs";
+import reviewStyles from "./review.module.css";
 
 export const metadata = { title: "Administration du catalogue · TESAMI" };
 
@@ -19,20 +22,41 @@ const messages = {
   failed: "Enregistrement impossible. Vérifie notamment que la référence est unique.",
 };
 
+function ProductCard({ item, selected, showStatus, params }) {
+  const managedImage = catalogueVisualPath(item.id);
+  const image = item.photo_url === catalogueVisualUrl(item.id) ? managedImage :
+    imageUrl(item.photo_url)?.href ?? (item.draft_photo_path ? managedImage : null);
+
+  return <li>
+    <Link className={reviewStyles.productCard}
+      href={catalogueAdminUrl({ ...params, product: item.id }) + "#fiche"}
+      aria-current={selected ? "true" : undefined}>
+      <div className={reviewStyles.cardPreview}>
+        {image ? <img src={image} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" width={180} height={180} /> :
+          <span>Sans visuel</span>}
+      </div>
+      <div className={reviewStyles.cardText}>
+        <strong>{item.title}</strong>
+        <span>{item.reference}{showStatus && (item.visible ? " · Publiée" : " · Brouillon")}</span>
+      </div>
+    </Link>
+  </li>;
+}
+
 export default async function Page({ searchParams }) {
+  const params = await searchParams;
+  const status = ["all", "published"].includes(params.status) ? params.status : "drafts";
   const access = await requireActiveUser(await createServerSupabase());
-  if (access.status === 401) redirect("/login?next=/admin/catalogue");
+  if (access.status === 401) redirect("/login?" + new URLSearchParams({ next: catalogueAdminUrl({ status }) }));
   if (!access.ok || !access.profile.is_admin) redirect("/");
   const db = createAdminSupabase();
-  const params = await searchParams;
   const term = typeof params.q === "string" ? params.q.trim().slice(0, 80) : "";
-  const status = ["all", "published"].includes(params.status) ? params.status : "drafts";
   const page = typeof params.page === "string" && /^[1-9][0-9]{0,4}$/.test(params.page) ? Number(params.page) : 1;
   const pageSize = 40;
   const filters = { status, q: term };
   const returnParams = { ...filters, page };
   const from = (page - 1) * pageSize;
-  let list = db.from("public_catalogue_products").select("id,reference,title,visible", { count: "exact" })
+  let list = db.from("public_catalogue_products").select("id,reference,title,visible,photo_url,draft_photo_path", { count: "exact" })
     .order("reference").range(from, from + pageSize - 1);
   if (status !== "all") list = list.eq("visible", status === "published");
   if (term) {
@@ -40,7 +64,7 @@ export default async function Page({ searchParams }) {
     list = list.or(`reference.ilike."%${pattern}%",title.ilike."%${pattern}%"`);
   }
   const perfumeRef = typeof params.parfum === "string" ? params.parfum.trim().toUpperCase() : "";
-  const [products, selected, promos, catalogue, perfume] = await Promise.all([
+  const [products, selected, promos, catalogue, perfume, ownCatalogue] = await Promise.all([
     list,
     isProductId(params.product) ? db.from("public_catalogue_products").select("*").eq("id", params.product).maybeSingle() : {},
     db.from("public_catalogue_promos").select("*").order("code").limit(50),
@@ -49,6 +73,7 @@ export default async function Page({ searchParams }) {
     /^[A-Z0-9-]{1,24}$/.test(perfumeRef) ? (await createServerSupabase()).from("expert_parfums_catalogue")
       .select("reference,nom,public_cible,tete,coeur,fond,source,source_page")
       .eq("publie", true).eq("reference", perfumeRef).maybeSingle() : {},
+    db.from("public_catalogues").select("id").eq("owner_id", access.user.id).eq("enabled", true).maybeSingle(),
   ]);
   if (products.error || selected.error || promos.error || catalogue.error || perfume.error) throw new Error("Administration du catalogue indisponible");
 
@@ -69,6 +94,9 @@ export default async function Page({ searchParams }) {
   return <main className={styles.page}>
     <Link href="/admin">← Administration</Link>
     <h1>Catalogue Chogan</h1>
+    <p><Link href={ownCatalogue.data ? cataloguePath(ownCatalogue.data.id) + "#produits" : "/consultant/catalogue"}>
+      {ownCatalogue.data ? "Ouvrir ma vitrine publique" : "Accéder à Mon catalogue"}
+    </Link></p>
     {Object.hasOwn(messages, params.result) && <p role="status">{messages[params.result]}</p>}
     <section className={styles.panel}>
       <h2>Produits</h2>
@@ -82,11 +110,10 @@ export default async function Page({ searchParams }) {
         <button>Afficher</button>
       </form>
       <p>{products.count ?? 0} fiche{products.count === 1 ? "" : "s"}{status === "drafts" ? " en brouillon" : ""}</p>
-      {products.data.length > 0 ? <ul>{products.data.map(item => <li key={item.id}>
-        <Link href={catalogueAdminUrl({ ...returnParams, product: item.id }) + "#fiche"} aria-current={selected.data?.id === item.id ? "true" : undefined}>
-          {item.reference} · {item.title}
-        </Link>{status === "all" && (item.visible ? " · Publiée" : " · Brouillon")}
-      </li>)}</ul> : <p>Aucune fiche pour cette recherche.</p>}
+      {products.data.length > 0 ? <ul className={reviewStyles.productGrid}>{products.data.map(item =>
+        <ProductCard key={item.id} item={item} params={returnParams}
+          selected={selected.data?.id === item.id} showStatus={status === "all"} />
+      )}</ul> : <p>Aucune fiche pour cette recherche.</p>}
       <nav className={styles.orderActions} aria-label="Pages des fiches produit">
         {page > 1 && <Link href={catalogueAdminUrl({ ...filters, page: page - 1 })}>Page précédente</Link>}
         {page * pageSize < (products.count ?? 0) && <Link href={catalogueAdminUrl({ ...filters, page: page + 1 })}>Page suivante</Link>}
