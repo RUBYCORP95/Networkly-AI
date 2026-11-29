@@ -10,6 +10,15 @@ function friendlyError(message=""){
  if(message.includes("already registered"))return "Un compte existe déjà avec cette adresse. Connecte-toi.";
  return message;
 }
+function destinationAfterLogin({ origin, search }) {
+ const next = new URLSearchParams(search).get("next");
+ if (!next?.startsWith("/")) return "/";
+ try {
+  const destination = new URL(next, origin);
+  if (destination.origin === origin && destination.pathname !== "/login") return destination.href;
+ } catch {}
+ return "/";
+}
 export default function Login(){
  const [email,setEmail]=useState(""),[password,setPassword]=useState(""),[mode,setMode]=useState("login"),[message,setMessage]=useState(""),[loading,setLoading]=useState(false),[confirm,setConfirm]=useState("");
  useEffect(() => {
@@ -30,7 +39,7 @@ export default function Login(){
    body: JSON.stringify({ trackCreated: created }),
    keepalive: true,
   }).catch(() => {});
-  window.location.replace("/");
+  window.location.replace(destinationAfterLogin(window.location));
  }
 
  async function submit(event) {
