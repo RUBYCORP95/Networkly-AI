@@ -8,6 +8,7 @@ import { parisDate } from "../../../lib/crm/dates.mjs";
 import { catalogueCheckout } from "./actions";
 import styles from "./catalogue.module.css";
 import ProductDetails from "./ProductDetails";
+import ProductPhoto from "./ProductPhoto";
 
 const universes = [
   { id: "parfums", label: "Parfums", description: "Extraits Olfazeta et notes olfactives", icon: Flower2,
@@ -198,8 +199,7 @@ export default function Storefront({ id, token, products, name, consultant, cont
           {filtered.slice(0, limit).map(product => <article key={product.id} className={styles.product}>
             <button type="button" className={styles.productPhoto} onClick={() => setSelected(product)}
               aria-label={"Voir la fiche de " + product.title + (product.format ? " " + product.format : "")}>
-              {product.photo_url ? <img src={product.photo_url} alt={product.photo_alt || product.title}
-                loading="lazy" referrerPolicy="no-referrer" /> : <span className={styles.missingPhoto}>Sans visuel</span>}
+              <ProductPhoto product={product} lazy />
             </button>
             <div className={styles.productBody}>
               <small className={styles.kicker}>{categories[product.category]} · {product.reference}</small>
