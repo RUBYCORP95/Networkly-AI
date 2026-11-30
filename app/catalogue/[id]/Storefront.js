@@ -154,6 +154,9 @@ export default function Storefront({ id, token, products, name, consultant, cont
         <h1>Le catalogue <em>Chogan</em></h1>
         <p className={styles.coverByline}>Présenté par <a href="#contact">{consultant}</a></p>
         <a className={styles.primaryLink} href="#produits">Explorer le catalogue</a>
+        <p className={styles.coverContact}>
+          N’hésitez pas à <a href="#contact">me contacter</a> pour recevoir le catalogue des parfums.
+        </p>
       </div>
       <figure className={styles.coverImage}>
         <img src="/catalogue-assets/editorial.webp" alt="Parfums et soins Olfazeta sur des socles en pierre claire"
