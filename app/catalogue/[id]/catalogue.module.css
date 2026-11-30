@@ -244,6 +244,26 @@
   background: #f0e4d7;
 }
 .product img { width: 100%; aspect-ratio: 4 / 3; object-fit: contain; display: block; }
+.carePhoto {
+  position: relative;
+  isolation: isolate;
+  display: block;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  background-color: #f8f3ed;
+  background-image: radial-gradient(ellipse at 50% 43%, #fff 8%, rgb(255 255 255 / 85%) 30%, transparent 68%), var(--care-scene);
+  background-position: center, center bottom;
+  background-size: cover;
+}
+.carePhoto img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+  object-fit: contain;
+  mix-blend-mode: multiply;
+}
 .productBody { display: flex; flex-direction: column; flex: 1; gap: .45rem; padding: 1rem; }
 .product h3 { margin: 0; font-size: clamp(1.55rem, 3vw, 2.25rem); line-height: 1.05; }
 .product p { margin: 0; color: var(--muted); }
@@ -299,6 +319,9 @@
 }
 .dialogImage { background: #f0e4d7; display: grid; align-items: center; }
 .dialogImage img { display: block; width: 100%; height: auto; max-height: 28rem; object-fit: contain; }
+.dialogImage:has(.carePhoto) { background: #f8f3ed; }
+.dialogImage .carePhoto { aspect-ratio: 1; max-height: 28rem; }
+.dialogImage .carePhoto img { height: 100%; max-height: none; }
 .dialogBody { padding: 3.5rem clamp(1rem, 4vw, 2.5rem) 1.5rem; }
 .dialogBody h2 { margin: .4rem 0; font-size: clamp(2.25rem, 5vw, 4rem); line-height: .95; }
 .dialogBody h3 { margin-bottom: .35rem; font-size: 1rem; }
@@ -333,6 +356,7 @@
   .dialog[open] { grid-template-columns: minmax(0, 1fr); }
   .dialogBody { padding-top: 1rem; }
   .dialogImage img { max-height: 36dvh; }
+  .dialogImage .carePhoto { max-height: 36dvh; }
 }
 
 @media (max-width: 350px) {

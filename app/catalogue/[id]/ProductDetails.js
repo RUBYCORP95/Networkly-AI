@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { X } from "lucide-react";
 import { formatEuros } from "../../../lib/crm/money.mjs";
 import { categories } from "../../../lib/public-catalogue/model.mjs";
+import ProductPhoto from "./ProductPhoto";
 import styles from "./catalogue.module.css";
 
 export default function ProductDetails({ product, onClose, onAdd, quantity, busy, preview }) {
@@ -18,8 +19,7 @@ export default function ProductDetails({ product, onClose, onAdd, quantity, busy
       <button type="button" className={styles.close} aria-label="Fermer la fiche"
         onClick={() => dialog.current.close()}><X size={21} aria-hidden="true" /></button>
       <div className={styles.dialogImage}>
-        {product.photo_url ? <img src={product.photo_url} alt={product.photo_alt || product.title} referrerPolicy="no-referrer" /> :
-          <span className={styles.missingPhoto}>Sans visuel</span>}
+        <ProductPhoto product={product} />
       </div>
       <div className={styles.dialogBody}>
         <p className={styles.kicker}>{categories[product.category]} · {product.reference}</p>
