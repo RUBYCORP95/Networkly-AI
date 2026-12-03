@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { formatEuros, parseCents } from "../../../lib/crm/money.mjs";
 import { discountCents, lineTotal, orderTotals, readDiscount, savedOrderTotals } from "../../../lib/crm/order-pricing.mjs";
+import { orderPaymentMethods } from "../../../lib/crm/payment-links.mjs";
 import { orderDate } from "../../../lib/crm/order-receipt.mjs";
 import { checkMeetingPromo } from "../../hote/commande/[token]/actions";
 import { addOrder } from "./actions";
@@ -29,7 +30,7 @@ function DiscountFields({ label, type, value, onType, onValue, global = false })
   </>;
 }
 
-export default function OrderForm({ clientId, token, fixedShipping = 0, deliveryOptions, defaultDeliveryMode, order, today, children, submitAction = addOrder }) {
+export default function OrderForm({ clientId, token, fixedShipping = 0, deliveryOptions, defaultDeliveryMode, order, today, children, paymentMethods, submitAction = addOrder }) {
   const [{ mode, query }, setSearch] = useState({ mode: "code", query: "" });
   const [items, setItems] = useState([]);
   const [lines, setLines] = useState(() => (order?.items ?? []).map(item => ({
@@ -162,6 +163,16 @@ export default function OrderForm({ clientId, token, fixedShipping = 0, delivery
     </div>
     <form action={submitAction} className={styles.form}>
       {children}
+      {paymentMethods && <fieldset>
+        <legend>Moyens de paiement proposés dans l’e-mail</legend>
+        <input type="hidden" name="payment_selection" value="1" />
+        {paymentMethods.filter(method => method.active).map(method => <label key={method.id}>
+          <input type="checkbox" name="payment_method" value={method.id}
+            defaultChecked={orderPaymentMethods(paymentMethods, order?.payment_method_ids).some(choice => choice.id === method.id)} />
+          {method.label}
+        </label>)}
+        {!paymentMethods.some(method => method.active) && <p>Aucun moyen de paiement actif.</p>}
+      </fieldset>}
       {deliveryOptions && <>
         <label>Mode de livraison
           <select name="meeting_delivery_mode" value={deliveryMode} onChange={event => setDeliveryMode(event.target.value)} required>

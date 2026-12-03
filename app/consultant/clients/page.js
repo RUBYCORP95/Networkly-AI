@@ -1,3 +1,4 @@
+import ProductSales from "../analytique/ProductSales";
 import Link from "next/link";
 import { Bell, Mail, Package, Settings, Users } from "lucide-react";
 import { createServerSupabase } from "../../../lib/supabase/server";
@@ -12,9 +13,8 @@ import DeleteClient from "./DeleteClient";
 import OrderReceipt from "./OrderReceipt";
 import ShareOrder from "./ShareOrder";
 import ShareRegistration from "./ShareRegistration";
-import { publicPaymentLinks } from "../../../lib/crm/payment-links.mjs";
+import { configuredMethods } from "../../../lib/crm/payment-links.mjs";
 import CustomerAccountLink from "./CustomerAccountLink";
-import PaymentLinksForm from "./PaymentLinksForm";
 import OrderForm from "./OrderForm";
 import InvoiceUpload from "./InvoiceUpload";
 import styles from "../consultant.module.css";
@@ -27,8 +27,8 @@ const notices = new Map([
   ["delete_error", "Impossible de supprimer cette fiche client. Vérifie qu’elle est toujours disponible."],
   ["followup", "Relance programmée."],
   ["catalogue", "Un produit ou un prix du catalogue est indisponible. Relance la recherche."],
-  ["invalid_payment", "Renseigne un nom et un lien HTTPS valide pour chaque moyen de paiement."],
-  ["payment_saved", "Moyens de paiement enregistrés."],
+  ["refund_total", "Le total des produits doit couvrir le remboursement déjà enregistré."],
+  ["invalid_payment", "Les moyens de paiement sélectionnés ont changé. Vérifie la liste puis réessaie."],
   ["seller_required", "Enregistre d’abord tes coordonnées professionnelles."],
   ["prefix_taken", "Ce préfixe est déjà réservé par un autre consultant."],
   ["prefix_invalid", "Saisis 2 à 12 lettres ou chiffres en commençant par une lettre. Les préfixes BC suivis uniquement de chiffres sont réservés."],
@@ -119,7 +119,7 @@ function OrderControls({ order, clientId, clientEmail, returnFilter, dates, paym
       <form action={`/api/consultant/orders/${order.id}/pdf`} method="post">
         <button className={styles.crmAction}>Télécharger le PDF</button>
       </form>
-      {clientEmail && <a className={`${styles.crmAction} ${styles.orderEmailAction}`} href={orderEmailDraft(order, clientEmail, paymentLinks)}><Mail size={17} aria-hidden="true" /> Envoyer le bon par e-mail</a>}
+      {clientEmail && <a className={`${styles.crmAction} ${styles.orderEmailAction}`} href={orderEmailDraft(order, clientEmail, paymentLinks)}><Mail size={17} aria-hidden="true" /> {order.payment_status === "paid" || order.status === "cancelled" ? "Envoyer le bon par e-mail" : "Demander le paiement par e-mail"}</a>}
     </div>
     {!clientEmail && <p>Ajoute l’adresse e-mail du client pour préparer l’envoi.</p>}
     <form action={updateOrder} className={styles.form}>
@@ -135,6 +135,8 @@ function OrderControls({ order, clientId, clientEmail, returnFilter, dates, paym
         {paymentStatuses.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
       </select></label>
       <label>Livraison (€)<input name="shipping" type="number" min={0} max={999999.99} step="0.01" defaultValue={(order.shipping_cents / 100).toFixed(2)} /></label>
+      <label>Remboursement des produits (€)<input name="product_refund" type="number" min={0}
+        max={(order.total_cents ?? 0) / 100} step="0.01" defaultValue={(order.product_refund_cents ?? 0) / 100} /></label>
       {order.catalogue_request_id && <>
         <label>Cadeau offert<input name="gift_product" maxLength={220} defaultValue={order.gift_product ?? ""} /></label>
         <label>Quantité du cadeau<input name="gift_quantity" type="number" min={1} max={999}
@@ -203,7 +205,7 @@ async function AllOrders({ db, params }) {
     {orders.error ? <p role="alert">Les commandes sont temporairement indisponibles.</p> : <>
       {!orders.data.length && <p>Aucune commande dans cette vue.</p>}
       <ul className={styles.trips}>
-        {orders.data.map(order => <li key={order.id} className={styles.panel}>
+        {orders.data.map(order => <li key={order.id} id={order.id} className={styles.panel}>
           <h2><Link className={styles.crmAction} href={"?client=" + order.client_id}>{order.crm_clients?.name ?? "Fiche client"}</Link></h2>
           <OrderControls order={order} clientId={order.client_id} clientEmail={order.crm_clients?.email?.trim()} returnFilter={filter} dates={dates} paymentLinks={paymentProfile.data?.payment_links} />
         </li>)}
@@ -221,14 +223,14 @@ function OrderHistory({ orders, clientId, clientEmail, editId, today, paymentLin
   if (orderToEdit) return <section>
     <h2>Modifier le bon de commande {receiptNumber(orderToEdit)}</h2>
     <p><Link className={styles.crmAction} href={"?" + new URLSearchParams({ client: clientId, view: "history" })}>Annuler</Link></p>
-    <OrderForm key={orderToEdit.id} order={orderToEdit} today={today} submitAction={editOrder.bind(null, orderToEdit.id, clientId)} />
+    <OrderForm key={orderToEdit.id} order={orderToEdit} today={today} paymentMethods={configuredMethods(paymentLinks)} submitAction={editOrder.bind(null, orderToEdit.id, clientId)} />
   </section>;
   return <section>
     <h2>Historique des commandes</h2>
     <p>L’envoi ouvre un brouillon dans ta messagerie. Choisis ton adresse professionnelle, puis clique sur Envoyer.</p>
     {orders.error ? <p role="alert">L’historique est temporairement indisponible.</p> : <>
       {orders.data.length === 0 ? <p>Aucune commande pour ce client.</p> : <ul className={styles.trips}>
-        {orders.data.map(order => <li key={order.id} className={styles.panel}>
+        {orders.data.map(order => <li key={order.id} id={order.id} className={styles.panel}>
           <OrderControls order={order} clientId={clientId} clientEmail={clientEmail} paymentLinks={paymentLinks} />
         </li>)}
       </ul>}
@@ -355,7 +357,8 @@ export default async function ClientsPage({ searchParams }) {
   }
   const invoices = selected && params.view === "invoices";
   const archived = Boolean(selected?.archived_at);
-  const history = selected && !invoices && (archived || params.view === "history");
+  const products = selected && params.view === "products";
+  const history = selected && !products && !invoices && (archived || params.view === "history");
   const orders = history ? await db.from("crm_orders")
     .select(orderFields + ",host_session_id,catalogue_request_id,delivery_address").eq("client_id", selected.id)
     .order("order_date", { ascending: false }).order("created_at", { ascending: false }).order("id", { ascending: false }) : null;
@@ -379,14 +382,8 @@ export default async function ClientsPage({ searchParams }) {
     </header>
     {notices.has(params.result) && <p className={styles.notice} role="status">{notices.get(params.result)}</p>}
     {settings ? (seller.error ? <p role="alert">Les coordonnées professionnelles sont temporairement indisponibles.</p> :
-      <><div className={styles.panel}><SellerForm seller={seller.data} /></div>
-       <section className={styles.panel} id="moyens-de-paiement">
-         <h2>Moyens de paiement</h2>
-         <p>Ces liens sont proposés dans les e-mails des commandes à payer.</p>
-         {seller.data ? <PaymentLinksForm links={publicPaymentLinks(seller.data.payment_links)} /> :
-           <p>Enregistre tes coordonnées professionnelles pour ajouter des liens.</p>}
-       </section></>) :
-    customers.error || (!history && !invoices && reminders.error) ? <p role="alert">Le CRM est temporairement indisponible.</p> : <>
+      <div className={styles.panel}><SellerForm seller={seller.data} /></div>) :
+    customers.error || (!products && !history && !invoices && reminders.error) ? <p role="alert">Le CRM est temporairement indisponible.</p> : <>
       {dueNotifications > 0 && <p className={styles.notice} role="status">{dueNotifications} notification(s) TESAMI à consulter.</p>}
       {!selected && <>
         {customerInvite.data?.token && <section className={styles.panel}>
@@ -422,17 +419,19 @@ export default async function ClientsPage({ searchParams }) {
           {selected.lead_location && " · " + selected.lead_location}
         </p>}
         <nav className={styles.orderNavigation} aria-label="Sections de la fiche client">
-          {!archived && <Link className={styles.crmAction} href={"?client=" + selected.id} aria-current={!history && !invoices ? "page" : undefined}>Fiche client</Link>}
+          {!archived && <Link className={styles.crmAction} href={"?client=" + selected.id} aria-current={!history && !invoices && !products ? "page" : undefined}>Fiche client</Link>}
           <Link className={styles.crmAction} href={"?client=" + selected.id + "&view=history"} aria-current={history ? "page" : undefined}>Historique des commandes</Link>
+          <Link className={styles.crmAction} href={"?client=" + selected.id + "&view=products"} aria-current={products ? "page" : undefined}>Produits achetés</Link>
           <Link className={styles.crmAction} href={"?client=" + selected.id + "&view=invoices"} aria-current={invoices ? "page" : undefined}>Factures</Link>
         </nav>
-        {history ? <OrderHistory orders={orders} clientId={selected.id} clientEmail={selected.email?.trim()} editId={params.edit} today={today} paymentLinks={seller.data?.payment_links} /> :
+        {products && access.ok ? <ProductSales db={db} owner={access.user.id} params={params} clientId={selected.id} /> :
+          history ? <OrderHistory orders={orders} clientId={selected.id} clientEmail={selected.email?.trim()} editId={params.edit} today={today} paymentLinks={seller.data?.payment_links} /> :
           invoices ? <ClientInvoices db={db} clientId={selected.id} today={today} params={params} /> : <>
           <section>
             <h2>Partager un bon de commande</h2>
             <ShareOrder clientId={selected.id} />
             <h2>Ajouter une commande</h2>
-            <OrderForm clientId={selected.id} today={today} />
+            <OrderForm clientId={selected.id} today={today} paymentMethods={seller.error ? undefined : configuredMethods(seller.data?.payment_links)} />
           </section>
           <h2>Coordonnées du client</h2>
           <CustomerForm customer={selected} today={today} />

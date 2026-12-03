@@ -1,0 +1,27 @@
+.report { display: grid; gap: 1.15rem; min-width: 0; }
+.report h2, .report h3 { margin: 0; }
+.filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .75rem; }
+.filters label { display: grid; gap: .3rem; min-width: 9rem; }
+.filters input, .filters select, .filters button {
+  min-height: 2.5rem;
+  padding: .45rem .6rem;
+  border: 1px solid #dcd3ee;
+  border-radius: .55rem;
+  background: #fff;
+  color: #342853;
+}
+.filters button { background: #5634a8; border-color: #5634a8; color: #fff; cursor: pointer; }
+.products td, .products th { padding: .65rem; text-align: left; }
+.products td { white-space: nowrap; }
+.products th:first-child { min-width: 10rem; }
+.products img { vertical-align: middle; object-fit: cover; border-radius: .35rem; }
+.bars { list-style: none; padding: 0; margin-bottom: 0; display: grid; gap: .65rem; max-height: 24rem; overflow: auto; }
+.bars li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .25rem .5rem; }
+.track { grid-column: 1 / -1; height: .45rem; background: #ece5f8; border-radius: 1rem; overflow: hidden; }
+.track > span { display: block; height: 100%; background: #7751c7; }
+.pagination { display: flex; justify-content: center; gap: .85rem; }
+@media (max-width: 560px) {
+  .filters label { flex: 1 1 8rem; min-width: 0; }
+  .filters input, .filters select { min-width: 0; }
+  .filters button { width: 100%; }
+}

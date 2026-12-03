@@ -9,7 +9,7 @@ import { isDate, parisDate } from "../../../lib/crm/dates.mjs";
 import { orderTotals, readDiscount } from "../../../lib/crm/order-pricing.mjs";
 import { priceOrder, readLines } from "../../../lib/crm/order";
 import { randomBytes, createHash } from "node:crypto";
-import { paymentLinksFromForm } from "../../../lib/crm/payment-links.mjs";
+import { configuredMethods } from "../../../lib/crm/payment-links.mjs";
 import { sellerFields, validOrderPrefix } from "../../../lib/crm/order-receipt.mjs";
 import { parseCents } from "../../../lib/crm/money.mjs";
 
@@ -123,6 +123,15 @@ async function readOrderPricing(form, existingItems) {
   } };
 }
 
+async function selectedMethods(db, form) {
+  if (!form.has("payment_selection")) return undefined;
+  const { data, error } = await db.from("crm_seller_profiles").select("payment_links").maybeSingle();
+  if (error || !data) return null;
+  const available = new Set(configuredMethods(data.payment_links).filter(method => method.active).map(method => method.id));
+  const selected = [...new Set(form.getAll("payment_method"))];
+  return selected.every(id => available.has(id)) ? selected : null;
+}
+
 export async function addOrder(form) {
   const client = await consultantClient();
   const id = form.get("client_id");
@@ -136,8 +145,15 @@ export async function addOrder(form) {
   if (pricingError) finish(pricingError, id);
   const { data: seller } = await client.from("crm_seller_profiles").select("name").maybeSingle();
   if (!seller) finish("seller_required", id);
-  const { error } = await client.from("crm_orders").insert({ client_id: id, order_date, ...state, ...values });
-  if (!error) revalidatePath(financePath);
+  const methods = await selectedMethods(client, form);
+  if (methods === null) finish("invalid_payment", id);
+  const { error } = await client.from("crm_orders").insert({
+    client_id: id, order_date, ...state, ...values, ...(methods !== undefined && { payment_method_ids: methods }),
+  });
+  if (!error) {
+    revalidatePath(path);
+    revalidatePath(financePath);
+  }
   finish(error ? "error" : "order", id);
 }
 
@@ -145,20 +161,25 @@ export async function editOrder(id, clientId, form) {
   const client = await consultantClient();
   if (!uuid.test(id) || !uuid.test(clientId)) finish("invalid");
   const params = new URLSearchParams({ view: "history", client: clientId });
-  const { data: order } = await client.from("crm_orders").select("items,order_date")
+  const { data: order } = await client.from("crm_orders").select("items,order_date,product_refund_cents")
     .eq("id", id).eq("client_id", clientId).maybeSingle();
   let result = "error";
   if (order) {
     const order_date = form.get("order_date") ?? order.order_date;
     const { values, error: pricingError } = isDate(order_date) && order_date <= parisDate()
       ? await readOrderPricing(form, order.items) : { error: "invalid" };
-    if (pricingError) {
+    if (pricingError || (order.product_refund_cents ?? 0) > (values.total_cents ?? 0)) {
       params.set("edit", id);
-      result = pricingError;
+      result = pricingError || "refund_total";
     } else {
-      const { data, error } = await client.from("crm_orders").update({ ...values, order_date })
+      const methods = await selectedMethods(client, form);
+      if (methods === null) redirect(path + "?" + new URLSearchParams({ view: "history", client: clientId, edit: id, result: "invalid_payment" }));
+      const { data, error } = await client.from("crm_orders").update({
+        ...values, order_date, ...(methods !== undefined && { payment_method_ids: methods }),
+      })
         .eq("id", id).eq("client_id", clientId).select("id").maybeSingle();
       if (data && !error) {
+        revalidatePath(path);
         revalidatePath(financePath);
         result = "order";
       } else params.set("edit", id);
@@ -178,6 +199,11 @@ export async function updateOrder(form) {
       !["pending", "confirmed", "completed", "cancelled"].includes(status)) finish("invalid");
 
   const values = { status, payment_status, shipping_cents: shipping };
+  if (form.has("product_refund")) {
+    const refund = parseCents(form.get("product_refund")) ?? 0;
+    if (Number.isNaN(refund) || refund > 99999999) finish("invalid");
+    values.product_refund_cents = refund;
+  }
   const hasGift = form.has("gift_product");
   if (hasGift) {
     const product = String(form.get("gift_product") ?? "").trim();
@@ -190,10 +216,14 @@ export async function updateOrder(form) {
   if (hasGift) update = update.not("catalogue_request_id", "is", null);
   const { data, error } = await update.select("client_id").single();
   const result = error || !data ? "error" : "order";
-  if (result === "order") revalidatePath(financePath);
+  if (result === "order") {
+    revalidatePath(path);
+    revalidatePath(financePath);
+  }
+  const updated = result === "order" ? { updated: String(Date.now()) } : {};
   const filter = form.get("order_filter");
   if (["all", "pending", "processed"].includes(filter)) {
-    const params = new URLSearchParams({ view: "orders", filter, result });
+    const params = new URLSearchParams({ view: "orders", filter, result, ...updated });
     for (const key of ["from", "to"]) {
       const value = form.get(key);
       if (isDate(value)) params.set(key, value);
@@ -201,7 +231,7 @@ export async function updateOrder(form) {
     redirect(path + "?" + params);
   }
   if (data?.client_id) {
-    redirect(path + "?" + new URLSearchParams({ view: "history", client: data.client_id, result }));
+    redirect(path + "?" + new URLSearchParams({ view: "history", client: data.client_id, result, ...updated }));
   }
   finish(result);
 }
@@ -247,15 +277,4 @@ export async function createRegistrationLink() {
   const token_hash = createHash("sha256").update(token).digest("hex");
   const {error} = await client.from("crm_registration_links").insert({token_hash});
   return error ? {error: "Le lien n’a pas pu être créé."} : {token};
-}
-
-export async function savePaymentLinks(form) {
-  const db = await consultantClient();
-  const payment_links = paymentLinksFromForm(form);
-  let result = "invalid_payment";
-  if (payment_links) {
-    const { error, data } = await db.from("crm_seller_profiles").update({ payment_links }).select("owner_id").maybeSingle();
-    result = error || !data ? "error" : "payment_saved";
-  }
-  redirect("/consultant/clients?" + new URLSearchParams({ view: "settings", result }));
 }

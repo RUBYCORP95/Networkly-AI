@@ -1,3 +1,4 @@
+import ProductSales from "./ProductSales";
 import Link from "next/link";
 import { Download, FileText } from "lucide-react";
 import { redirect } from "next/navigation";
@@ -188,6 +189,17 @@ export default async function FinancePage({ searchParams }) {
   const access = await requireConsultant(db);
   if (access.status === 401) redirect("/login?next=" + financePath);
   if (!access.ok) redirect("/");
+  const products = params.view === "products";
+  const navigation = <nav className={styles.exports} aria-label="Sections analytiques">
+    <Link href={financePath} aria-current={products ? undefined : "page"}>Vue financière</Link>
+    <Link href={financePath + "?view=products"} aria-current={products ? "page" : undefined}>Produits vendus</Link>
+  </nav>;
+  if (products) return <main className={shell.page + " " + styles.finance}>
+    <Link href="/consultant">← Espace Consultant</Link>
+    <h1>Analytique &amp; Finances</h1>
+    {navigation}
+    <ProductSales db={db} owner={access.user.id} params={params} />
+  </main>;
   let report;
   try {
     report = await loadFinance(db, access.user.id, period);
@@ -205,6 +217,7 @@ export default async function FinancePage({ searchParams }) {
         <a href={financeApi + "?" + period.query + "&format=pdf"} download><Download size={16} aria-hidden="true" /> PDF</a>
       </nav>}
     </header>
+    {navigation}
     <Filters key={period.query} period={period} />
     {period.invalid && <p className={styles.info} role="alert">Choisis deux dates, avec une date de fin égale ou postérieure à la date de début.</p>}
     {notice && <p className={styles.info} role="status">{notice}</p>}
