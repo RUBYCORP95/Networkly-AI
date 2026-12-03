@@ -34,5 +34,7 @@ export async function saveMethods(form) {
     revalidatePath(path);
     revalidatePath("/consultant/clients");
   }
-  redirect(path + "?result=" + (saved.error ? "error" : saved.data ? "saved" : "conflict"));
+  const result = saved.error ? "error" : saved.data ? "saved" : "conflict";
+  const query = new URLSearchParams({ result, ...(saved.data && { updated: String(Date.now()) }) });
+  redirect(path + "?" + query);
 }

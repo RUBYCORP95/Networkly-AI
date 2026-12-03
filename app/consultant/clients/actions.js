@@ -220,9 +220,10 @@ export async function updateOrder(form) {
     revalidatePath(path);
     revalidatePath(financePath);
   }
+  const updated = result === "order" ? { updated: String(Date.now()) } : {};
   const filter = form.get("order_filter");
   if (["all", "pending", "processed"].includes(filter)) {
-    const params = new URLSearchParams({ view: "orders", filter, result });
+    const params = new URLSearchParams({ view: "orders", filter, result, ...updated });
     for (const key of ["from", "to"]) {
       const value = form.get(key);
       if (isDate(value)) params.set(key, value);
@@ -230,7 +231,7 @@ export async function updateOrder(form) {
     redirect(path + "?" + params);
   }
   if (data?.client_id) {
-    redirect(path + "?" + new URLSearchParams({ view: "history", client: data.client_id, result }));
+    redirect(path + "?" + new URLSearchParams({ view: "history", client: data.client_id, result, ...updated }));
   }
   finish(result);
 }
