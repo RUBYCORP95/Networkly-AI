@@ -1,6 +1,6 @@
 .report { display: grid; gap: 1.15rem; min-width: 0; }
 .report h2, .report h3 { margin: 0; }
-.filters { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; }
+.filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .75rem; }
 .filters label { display: grid; gap: .3rem; min-width: 9rem; }
 .filters input, .filters select, .filters button {
   min-height: 2.5rem;
