@@ -60,7 +60,11 @@ export default function OrderForm({ clientId, token, fixedShipping = 0, delivery
 
   const [deliveryMode, setDeliveryMode] = useState(defaultDeliveryMode ?? "grouped");
   const [selectedDelivery, setSelectedDelivery] = useState(order?.delivery_method?.id ?? "");
-  const availableModes = modes?.filter(mode => mode.active || mode.id === order?.delivery_method?.id);
+  const savedDelivery = order?.delivery_method;
+  const availableModes = modes?.filter(mode => mode.active || mode.id === savedDelivery?.id);
+  if (availableModes && savedDelivery && !availableModes.some(mode => mode.id === savedDelivery.id)) {
+    availableModes.push({ ...savedDelivery, cents: order.shipping_cents });
+  }
   const protectedDelivery = order && (order.meeting_delivery_mode || order.catalogue_request_id);
   const [shipping, setShipping] = useState(order ? String(order.shipping_cents / 100) : "");
   const legacyOrder = order && !order.items.length ? order : null;

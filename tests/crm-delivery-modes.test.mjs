@@ -37,3 +37,25 @@ test("saved delivery mode appears in the order email and PDF with the shipping f
   assert.equal(deliveryLabel({ catalogue_request_id: "request" }), "Livraison à domicile");
   assert.equal(deliveryLabel({ shipping_cents: 500 }), "");
 });
+
+test("custom delivery modes can be saved, selected and removed without losing historical choices", () => {
+  const id = "custom-10000000-0000-0000-0000-000000000001";
+  const form = new FormData();
+  for (const { id, label } of deliveryModes(null)) {
+    form.set(id + "_label", label);
+    form.set(id + "_fee", "0");
+    form.set(id + "_active", "on");
+  }
+  form.append("custom_id", id);
+  form.set(id + "_label", "Coursier local");
+  form.set(id + "_fee", "8,50");
+  form.set(id + "_active", "on");
+  const modes = deliveryModes(readDeliveryModes(form));
+  assert.deepEqual(modes.at(-1), { id, label: "Coursier local", cents: 850, active: true });
+  const choice = chooseDeliveryMode(id, modes);
+  assert.deepEqual(choice, { id, label: "Coursier local" });
+  assert.equal(chooseDeliveryMode(id, deliveryModes(null)), undefined);
+  assert.deepEqual(chooseDeliveryMode(id, deliveryModes(null), choice), choice);
+  form.append("custom_id", id);
+  assert.equal(readDeliveryModes(form), null);
+});
