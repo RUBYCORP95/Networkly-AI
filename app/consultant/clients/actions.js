@@ -9,6 +9,7 @@ import { isDate, parisDate } from "../../../lib/crm/dates.mjs";
 import { orderTotals, readDiscount } from "../../../lib/crm/order-pricing.mjs";
 import { priceOrder, readLines } from "../../../lib/crm/order";
 import { randomBytes, createHash } from "node:crypto";
+import { chooseDeliveryMode, deliveryModes } from "../../../lib/crm/delivery-modes.mjs";
 import { configuredMethods } from "../../../lib/crm/payment-links.mjs";
 import { sellerFields, validOrderPrefix } from "../../../lib/crm/order-receipt.mjs";
 import { parseCents } from "../../../lib/crm/money.mjs";
@@ -98,7 +99,7 @@ export async function updateFollowup(form) {
   finish(error || !data ? "error" : "updated", data?.client_id);
 }
 
-async function readOrderPricing(form, existingItems) {
+async function readOrderPricing(form, existingItems, delivery) {
   let details = String(form.get("details") ?? "").trim();
   let total = parseCents(form.get("total"));
   const shipping = parseCents(form.get("shipping")) ?? 0;
@@ -119,6 +120,7 @@ async function readOrderPricing(form, existingItems) {
   const { net, savings } = orderTotals(total, discount, shipping);
   return { values: {
     details, total_cents: net, shipping_cents: shipping, items,
+    ...(delivery !== undefined && { delivery_method: delivery }),
     order_discount: discount ? { ...discount, applied_cents: savings } : null,
   } };
 }
@@ -132,6 +134,14 @@ async function selectedMethods(db, form) {
   return selected.every(id => available.has(id)) ? selected : null;
 }
 
+async function selectedDelivery(db, form, order) {
+  if (!form.has("delivery_method") || order?.meeting_delivery_mode || order?.catalogue_request_id) return {};
+  const { data, error } = await db.from("crm_seller_profiles").select("delivery_modes").maybeSingle();
+  if (error || !data) return { error: "invalid_delivery" };
+  const method = chooseDeliveryMode(form.get("delivery_method"), deliveryModes(data.delivery_modes), order?.delivery_method);
+  return method === undefined ? { error: "invalid_delivery" } : { method };
+}
+
 export async function addOrder(form) {
   const client = await consultantClient();
   const id = form.get("client_id");
@@ -141,7 +151,9 @@ export async function addOrder(form) {
   const initialStatus = form.get("initial_status") ?? "pending";
   if (!isDate(order_date) || order_date > today || !["pending", "processed"].includes(initialStatus)) finish("invalid", id);
   const state = initialStatus === "processed" ? { status: "completed", payment_status: "paid" } : {};
-  const { values, error: pricingError } = await readOrderPricing(form);
+  const delivery = await selectedDelivery(client, form);
+  if (delivery.error) finish(delivery.error, id);
+  const { values, error: pricingError } = await readOrderPricing(form, undefined, delivery.method);
   if (pricingError) finish(pricingError, id);
   const { data: seller } = await client.from("crm_seller_profiles").select("name").maybeSingle();
   if (!seller) finish("seller_required", id);
@@ -161,13 +173,14 @@ export async function editOrder(id, clientId, form) {
   const client = await consultantClient();
   if (!uuid.test(id) || !uuid.test(clientId)) finish("invalid");
   const params = new URLSearchParams({ view: "history", client: clientId });
-  const { data: order } = await client.from("crm_orders").select("items,order_date,product_refund_cents")
+  const { data: order } = await client.from("crm_orders").select("items,order_date,product_refund_cents,delivery_method,meeting_delivery_mode,catalogue_request_id")
     .eq("id", id).eq("client_id", clientId).maybeSingle();
   let result = "error";
   if (order) {
     const order_date = form.get("order_date") ?? order.order_date;
-    const { values, error: pricingError } = isDate(order_date) && order_date <= parisDate()
-      ? await readOrderPricing(form, order.items) : { error: "invalid" };
+    const delivery = await selectedDelivery(client, form, order);
+    const { values, error: pricingError } = isDate(order_date) && order_date <= parisDate() && !delivery.error
+      ? await readOrderPricing(form, order.items, delivery.method) : { error: delivery.error || "invalid" };
     if (pricingError || (order.product_refund_cents ?? 0) > (values.total_cents ?? 0)) {
       params.set("edit", id);
       result = pricingError || "refund_total";

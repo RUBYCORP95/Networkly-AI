@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Briefcase, ChartNoAxesCombined, CalendarDays, CreditCard, FileText, Gift, GraduationCap, MapPin, Sparkles, Users } from "lucide-react";
+import { Briefcase, ChartNoAxesCombined, CalendarDays, CreditCard, FileText, Gift, GraduationCap, MapPin, Sparkles, Truck, Users } from "lucide-react";
 import { createServerSupabase } from "../../lib/supabase/server";
 import styles from "./consultant.module.css";
 
@@ -12,8 +12,9 @@ const sections = [
     ["/consultant/factures", "Toutes mes factures", "Importe, classe et exporte tes factures.", FileText],
     ["/consultant/analytique", "Analytique & Finances", "Suis tes ventes, tes dépenses et tes commissions Chogan.", ChartNoAxesCombined],
   ] },
-  { title: "Paiements", links: [
+  { title: "Paiements et livraison", links: [
     ["/consultant/moyens-de-paiement", "Moyens de paiement", "Configure les moyens de paiement proposés à tes clients.", CreditCard],
+    ["/consultant/modes-de-livraison", "Modes de livraison", "Configure les modes et les frais proposés sur tes bons.", Truck],
   ] },
   { title: "Hôte / Hôtesse", links: [
     ["/consultant/hotes", "Hôte / Hôtesse", "Gère les réunions et mallettes, les commandes et les cadeaux.", Users],

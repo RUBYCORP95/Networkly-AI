@@ -1,3 +1,4 @@
+import { deliveryLabel } from "../../../lib/crm/delivery-modes.mjs";
 import { lineTotal, savedOrderTotals } from "../../../lib/crm/order-pricing.mjs";
 import { giftLine, itemDiscountText, discountText, orderStatuses, paymentStatuses, orderDate, receiptDate, receiptNumber, sellerFields } from "../../../lib/crm/order-receipt.mjs";
 import { formatEuros } from "../../../lib/crm/money.mjs";
@@ -43,6 +44,7 @@ export default function OrderReceipt({ order }) {
       <dl className={styles.receiptTotals}>
         <div><dt>Sous-total produits</dt><dd>{amounts.subtotal === null ? "À confirmer" : formatEuros(amounts.subtotal)}</dd></div>
         {order.order_discount && <div><dt>Remise globale</dt><dd>{discountText(order.order_discount, amounts.savings)}</dd></div>}
+        {deliveryLabel(order) && <div><dt>Mode de livraison</dt><dd>{deliveryLabel(order)}</dd></div>}
         <div><dt>Livraison</dt><dd>{formatEuros(order.shipping_cents)}</dd></div>
         <div><dt>Total</dt><dd><strong>{total}</strong></dd></div>
       </dl>
