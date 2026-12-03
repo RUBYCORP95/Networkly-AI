@@ -94,3 +94,39 @@ test("retains old links and honours the active, default, order and explicit paym
   assert.match(html, /IBAN<br>&lt;b&gt;Banque&lt;\/b&gt;/);
   assert.doesNotMatch(receiptEmailText({ ...unpaid, status: "cancelled" }, methods), /IBAN|Merci d'indiquer/);
 });
+
+test("sends the selected link and instructions through the existing transactional mail transport", async t => {
+  const { sendPendingOrderEmails } = await import("../lib/crm/order-emails.js");
+  const previous = process.env.BREVO_TRANSACTIONAL_API_KEY;
+  process.env.BREVO_TRANSACTIONAL_API_KEY = "fixture";
+  t.after(() => {
+    if (previous === undefined) delete process.env.BREVO_TRANSACTIONAL_API_KEY;
+    else process.env.BREVO_TRANSACTIONAL_API_KEY = previous;
+  });
+  const queued = { ...order("email", { payment_status: "later" }), owner_id: "consultant", order_number: "BC-123",
+    buyer: { email: "customer@example.test" }, seller: { email: "seller@example.test" },
+    payment_method_ids: ["bank"], email_attempts: 1 };
+  const writes = [];
+  const query = {
+    update(values) { writes.push(values); return this; },
+    select() { return this; }, eq() { return this; },
+    lte() { return Promise.resolve({ error: null }); },
+    async maybeSingle() { return { data: { payment_links: [
+      { id: "bank", label: "Virement", url: "https://example.test/pay", instructions: "IBAN TEST" },
+      { id: "cash", label: "Espèces", instructions: "Sur place" },
+    ] } }; },
+  };
+  const db = { from: () => query, rpc: async () => ({ data: [queued] }) };
+  let payload;
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    assert.equal(url, "https://api.brevo.com/v3/smtp/email");
+    payload = JSON.parse(options.body);
+    return new Response(null, { status: 201 });
+  });
+  assert.equal(await sendPendingOrderEmails(db), 1);
+  assert.equal(writes.at(-1).email_state, "sent");
+  assert.deepEqual(payload.to, [{ email: "customer@example.test" }]);
+  assert.match(payload.textContent, /https:\/\/example\.test\/pay\nIBAN TEST/);
+  assert.match(payload.htmlContent, /href="https:\/\/example\.test\/pay"/);
+  assert.doesNotMatch(payload.textContent, /Sur place/);
+});
