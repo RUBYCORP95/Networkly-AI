@@ -150,7 +150,10 @@ export async function addOrder(form) {
   const { error } = await client.from("crm_orders").insert({
     client_id: id, order_date, ...state, ...values, ...(methods !== undefined && { payment_method_ids: methods }),
   });
-  if (!error) revalidatePath(financePath);
+  if (!error) {
+    revalidatePath(path);
+    revalidatePath(financePath);
+  }
   finish(error ? "error" : "order", id);
 }
 
@@ -176,6 +179,7 @@ export async function editOrder(id, clientId, form) {
       })
         .eq("id", id).eq("client_id", clientId).select("id").maybeSingle();
       if (data && !error) {
+        revalidatePath(path);
         revalidatePath(financePath);
         result = "order";
       } else params.set("edit", id);
@@ -212,7 +216,10 @@ export async function updateOrder(form) {
   if (hasGift) update = update.not("catalogue_request_id", "is", null);
   const { data, error } = await update.select("client_id").single();
   const result = error || !data ? "error" : "order";
-  if (result === "order") revalidatePath(financePath);
+  if (result === "order") {
+    revalidatePath(path);
+    revalidatePath(financePath);
+  }
   const filter = form.get("order_filter");
   if (["all", "pending", "processed"].includes(filter)) {
     const params = new URLSearchParams({ view: "orders", filter, result });

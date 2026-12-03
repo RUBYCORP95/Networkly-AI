@@ -1,6 +1,7 @@
 "use server";
 
 import { createHash, randomUUID } from "node:crypto";
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireConsultant } from "../../../lib/auth/consultant";
 import { configuredMethods, maxPaymentMethods, paymentMethod } from "../../../lib/crm/payment-links.mjs";
@@ -29,5 +30,9 @@ export async function saveMethods(form) {
   let update = db.from("crm_seller_profiles").update({ payment_links: methods }).eq("owner_id", access.user.id);
   update = seller.payment_links == null ? update.is("payment_links", null) : update.eq("payment_links", current);
   const saved = await update.select("owner_id").maybeSingle();
+  if (saved.data) {
+    revalidatePath(path);
+    revalidatePath("/consultant/clients");
+  }
   redirect(path + "?result=" + (saved.error ? "error" : saved.data ? "saved" : "conflict"));
 }
