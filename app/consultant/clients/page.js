@@ -16,6 +16,7 @@ import ShareRegistration from "./ShareRegistration";
 import { configuredMethods } from "../../../lib/crm/payment-links.mjs";
 import CustomerAccountLink from "./CustomerAccountLink";
 import OrderForm from "./OrderForm";
+import { deliveryModes } from "../../../lib/crm/delivery-modes.mjs";
 import InvoiceUpload from "./InvoiceUpload";
 import styles from "../consultant.module.css";
 
@@ -28,6 +29,7 @@ const notices = new Map([
   ["followup", "Relance programmée."],
   ["catalogue", "Un produit ou un prix du catalogue est indisponible. Relance la recherche."],
   ["refund_total", "Le total des produits doit couvrir le remboursement déjà enregistré."],
+  ["invalid_delivery", "Le mode de livraison sélectionné est indisponible. Vérifie la liste puis réessaie."],
   ["invalid_payment", "Les moyens de paiement sélectionnés ont changé. Vérifie la liste puis réessaie."],
   ["seller_required", "Enregistre d’abord tes coordonnées professionnelles."],
   ["prefix_taken", "Ce préfixe est déjà réservé par un autre consultant."],
@@ -218,12 +220,12 @@ async function AllOrders({ db, params }) {
   </main>;
 }
 
-function OrderHistory({ orders, clientId, clientEmail, editId, today, paymentLinks }) {
+function OrderHistory({ orders, clientId, clientEmail, editId, today, paymentLinks, modes }) {
   const orderToEdit = editId && orders.data?.find(order => order.id === editId);
   if (orderToEdit) return <section>
     <h2>Modifier le bon de commande {receiptNumber(orderToEdit)}</h2>
     <p><Link className={styles.crmAction} href={"?" + new URLSearchParams({ client: clientId, view: "history" })}>Annuler</Link></p>
-    <OrderForm key={orderToEdit.id} order={orderToEdit} today={today} paymentMethods={configuredMethods(paymentLinks)} submitAction={editOrder.bind(null, orderToEdit.id, clientId)} />
+    <OrderForm key={orderToEdit.id} order={orderToEdit} today={today} modes={modes} paymentMethods={configuredMethods(paymentLinks)} submitAction={editOrder.bind(null, orderToEdit.id, clientId)} />
   </section>;
   return <section>
     <h2>Historique des commandes</h2>
@@ -341,7 +343,7 @@ export default async function ClientsPage({ searchParams }) {
   }
   const [customers, seller, reminders, activeFollowups, orderCount, customerInvite] = await Promise.all([
     db.from("crm_clients").select(clientFields, { count: "exact" }).is("archived_at", null).order("name").order("id"),
-    db.from("crm_seller_profiles").select("name,business,email,phone,address,registration,payment_links,order_prefix,order_namespace").maybeSingle(),
+    db.from("crm_seller_profiles").select("name,business,email,phone,address,registration,payment_links,delivery_modes,order_prefix,order_namespace").maybeSingle(),
     db.from("crm_followups").select("id,client_id,due_date,notification,completed_at").order("due_date"),
     db.from("crm_followups").select("id,crm_clients!inner()", { count: "exact", head: true })
       .is("completed_at", null).is("crm_clients.archived_at", null),
@@ -425,13 +427,13 @@ export default async function ClientsPage({ searchParams }) {
           <Link className={styles.crmAction} href={"?client=" + selected.id + "&view=invoices"} aria-current={invoices ? "page" : undefined}>Factures</Link>
         </nav>
         {products && access.ok ? <ProductSales db={db} owner={access.user.id} params={params} clientId={selected.id} /> :
-          history ? <OrderHistory orders={orders} clientId={selected.id} clientEmail={selected.email?.trim()} editId={params.edit} today={today} paymentLinks={seller.data?.payment_links} /> :
+          history ? <OrderHistory orders={orders} clientId={selected.id} clientEmail={selected.email?.trim()} editId={params.edit} today={today} modes={seller.data ? deliveryModes(seller.data.delivery_modes) : undefined} paymentLinks={seller.data?.payment_links} /> :
           invoices ? <ClientInvoices db={db} clientId={selected.id} today={today} params={params} /> : <>
           <section>
             <h2>Partager un bon de commande</h2>
             <ShareOrder clientId={selected.id} />
             <h2>Ajouter une commande</h2>
-            <OrderForm clientId={selected.id} today={today} paymentMethods={seller.error ? undefined : configuredMethods(seller.data?.payment_links)} />
+            <OrderForm clientId={selected.id} today={today} modes={seller.data ? deliveryModes(seller.data.delivery_modes) : undefined} paymentMethods={seller.error ? undefined : configuredMethods(seller.data?.payment_links)} />
           </section>
           <h2>Coordonnées du client</h2>
           <CustomerForm customer={selected} today={today} />

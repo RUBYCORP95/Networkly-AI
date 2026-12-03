@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { formatEuros, parseCents } from "../../../lib/crm/money.mjs";
 import { discountCents, lineTotal, orderTotals, readDiscount, savedOrderTotals } from "../../../lib/crm/order-pricing.mjs";
 import { orderPaymentMethods } from "../../../lib/crm/payment-links.mjs";
+import { deliveryLabel } from "../../../lib/crm/delivery-modes.mjs";
 import { orderDate } from "../../../lib/crm/order-receipt.mjs";
 import { checkMeetingPromo } from "../../hote/commande/[token]/actions";
 import { addOrder } from "./actions";
@@ -30,7 +31,7 @@ function DiscountFields({ label, type, value, onType, onValue, global = false })
   </>;
 }
 
-export default function OrderForm({ clientId, token, fixedShipping = 0, deliveryOptions, defaultDeliveryMode, order, today, children, paymentMethods, submitAction = addOrder }) {
+export default function OrderForm({ clientId, token, fixedShipping = 0, deliveryOptions, defaultDeliveryMode, order, today, children, paymentMethods, modes, submitAction = addOrder }) {
   const [{ mode, query }, setSearch] = useState({ mode: "code", query: "" });
   const [items, setItems] = useState([]);
   const [lines, setLines] = useState(() => (order?.items ?? []).map(item => ({
@@ -58,6 +59,9 @@ export default function OrderForm({ clientId, token, fixedShipping = 0, delivery
   }
 
   const [deliveryMode, setDeliveryMode] = useState(defaultDeliveryMode ?? "grouped");
+  const [selectedDelivery, setSelectedDelivery] = useState(order?.delivery_method?.id ?? "");
+  const availableModes = modes?.filter(mode => mode.active || mode.id === order?.delivery_method?.id);
+  const protectedDelivery = order && (order.meeting_delivery_mode || order.catalogue_request_id);
   const [shipping, setShipping] = useState(order ? String(order.shipping_cents / 100) : "");
   const legacyOrder = order && !order.items.length ? order : null;
   const legacySubtotal = legacyOrder ? savedOrderTotals(legacyOrder).subtotal : null;
@@ -235,6 +239,20 @@ export default function OrderForm({ clientId, token, fixedShipping = 0, delivery
         <input type="hidden" name="details" value={legacyOrder.details} />
         <input type="hidden" name="total" value={legacySubtotal === null ? "" : (legacySubtotal / 100).toFixed(2)} />
       </> : <p>Ajoute au moins un produit au bon.</p>}
+      {!token && protectedDelivery && <p>Mode de livraison · {deliveryLabel(order)}</p>}
+      {!token && !protectedDelivery && availableModes && <label>Mode de livraison
+        <select name="delivery_method" value={selectedDelivery} onChange={event => {
+          const id = event.target.value;
+          const mode = availableModes.find(option => option.id === id);
+          setSelectedDelivery(id);
+          if (mode) setShipping(String((id === order?.delivery_method?.id ? order.shipping_cents : mode.cents) / 100));
+        }}>
+          <option value="">Non précisé</option>
+          {availableModes.map(mode => <option value={mode.id} key={mode.id}>
+            {mode.id === order?.delivery_method?.id ? order.delivery_method.label : mode.label}
+          </option>)}
+        </select>
+      </label>}
       {!token && <label>Livraison (€)<input name="shipping" type="number" min={0} max={999999.99} step="0.01" value={shipping} onChange={event => setShipping(event.target.value)} placeholder="0,00" /></label>}
       {!token && <fieldset className={styles.orderDiscount}>
         <legend>Remise globale</legend>
