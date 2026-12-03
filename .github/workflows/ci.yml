@@ -29,5 +29,7 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Syntax checks
         run: npm run check
+      - name: Tests
+        run: node --test tests/*.test.mjs
       - name: Production build
         run: npm run build
