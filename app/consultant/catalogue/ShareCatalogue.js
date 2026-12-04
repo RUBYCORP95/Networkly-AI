@@ -10,7 +10,9 @@ export default function ShareCatalogue({ url }) {
 
   useEffect(() => {
     let cancelled = false;
-    QRCode.toDataURL(url, { width: 512, margin: 4 }).then(value => {
+    const qrUrl = new URL(url);
+    qrUrl.searchParams.set("via", "qr");
+    QRCode.toDataURL(qrUrl.href, { width: 512, margin: 4 }).then(value => {
       if (!cancelled) setQr(value);
     }).catch(() => { if (!cancelled) setStatus("QR code indisponible."); });
     return () => { cancelled = true; };

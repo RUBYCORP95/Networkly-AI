@@ -1,4 +1,4 @@
-import {sendPendingCatalogueConsultantEmails} from "../../../../lib/crm/catalogue-consultant-emails.mjs";
+import {sendPendingNotificationEmails} from "../../../../lib/notifications/worker.mjs";
 import {createAdminSupabase} from "../../../../lib/supabase/admin";
 import {publishTarget} from "../../../../lib/social/runner";
 import {syncKlaviyoBilling,syncQueuedCrmCustomers} from "../../../../lib/klaviyo";
@@ -35,8 +35,8 @@ async function expireGrace(db){
 export async function GET(req){
  if(!authorized(req))return Response.json({error:"Non autorisé"},{status:401});
  const db=createAdminSupabase();
- const [publishJob,billingJob,crmJob,meetingOrdersJob,catalogueEmailsJob]=await Promise.allSettled([
-  publishDue(db),expireGrace(db),syncQueuedCrmCustomers(db),sendPendingMeetingOrders(db),sendPendingCatalogueConsultantEmails(db)
+ const [publishJob,billingJob,crmJob,meetingOrdersJob,notificationEmailsJob,remindersJob]=await Promise.allSettled([
+  publishDue(db),expireGrace(db),syncQueuedCrmCustomers(db),sendPendingMeetingOrders(db),sendPendingNotificationEmails(db),db.rpc("generate_consultant_reminders").then(({error})=>{if(error)throw error})
  ]);
  const published=publishJob.status==="fulfilled"?publishJob.value:[];
  const expired=billingJob.status==="fulfilled"?billingJob.value:0;
@@ -45,8 +45,9 @@ export async function GET(req){
  if(billingJob.status==="rejected")errors.billing=billingJob.reason?.message||"Traitement facturation impossible";
  if(crmJob.status==="rejected")errors.crmKlaviyo=crmJob.reason?.message||"Synchronisation Klaviyo indisponible";
  if(meetingOrdersJob.status==="rejected")errors.meetingOrders="Envoi des bons de réunion indisponible";
- if(catalogueEmailsJob.status==="rejected")errors.catalogueEmails=catalogueEmailsJob.reason?.message||"Notifications catalogue indisponibles";
+ if(notificationEmailsJob.status==="rejected")errors.notificationEmails=notificationEmailsJob.reason?.message||"Notifications e-mail indisponibles";
+ if(remindersJob.status==="rejected")errors.reminders="Rappels consultant indisponibles";
  const ok=Object.keys(errors).length===0;
- return Response.json({ok,partial:!ok&&(publishJob.status==="fulfilled"||billingJob.status==="fulfilled"),published:published.length,publishResults:published,expiredGrace:expired,crmKlaviyo:crmJob.status==="fulfilled"?crmJob.value:null,meetingOrders:meetingOrdersJob.status==="fulfilled"?meetingOrdersJob.value:null,catalogueEmails:catalogueEmailsJob.status==="fulfilled"?catalogueEmailsJob.value:null,errors}, {status:ok?200:207});
+ return Response.json({ok,partial:!ok&&(publishJob.status==="fulfilled"||billingJob.status==="fulfilled"),published:published.length,publishResults:published,expiredGrace:expired,crmKlaviyo:crmJob.status==="fulfilled"?crmJob.value:null,meetingOrders:meetingOrdersJob.status==="fulfilled"?meetingOrdersJob.value:null,notificationEmails:notificationEmailsJob.status==="fulfilled"?notificationEmailsJob.value:null,errors}, {status:ok?200:207});
 }
 export const POST=GET;

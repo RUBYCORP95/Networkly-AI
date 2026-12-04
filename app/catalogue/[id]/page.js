@@ -31,7 +31,7 @@ function previewProduct({ draft_photo_path, source_note, visible, verified, ...p
 
 export default async function Page({ params, searchParams }) {
   const { id } = await params;
-  const { contexte, apercu } = await searchParams;
+  const { contexte, apercu, via } = await searchParams;
   const token = contexte ?? null;
   const preview = apercu === "1";
   if (preview) {
@@ -62,7 +62,7 @@ export default async function Page({ params, searchParams }) {
       <strong>Aperçu privé</strong> · {products.length} fiches
       <a href={cataloguePath(id, token)}>Ouvrir la vitrine publique</a>
     </div>}
-    <Storefront key={JSON.stringify([id, token, preview])} id={id} token={token} products={products} preview={preview}
+    <Storefront key={JSON.stringify([id, token, preview])} id={id} token={token} products={products} preview={preview} viaQr={via === "qr"}
       name={catalogue.name} consultant={seller.name} context={context?.kind} />
     <footer id="contact" className={styles.footer}>
       <div className={styles.footerInner}>

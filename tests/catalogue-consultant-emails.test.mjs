@@ -1,8 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { sendPendingCatalogueConsultantEmails } from "../lib/crm/catalogue-consultant-emails.mjs";
+import { PDFDocument } from "pdf-lib";
+import { sendPendingNotificationEmails } from "../lib/notifications/worker.mjs";
 
-test("notifies the consultant, deduplicates accepted sends and retries transient failures", async t => {
+test("sends catalogue receipts, records provider declines and retries transient failures", async t => {
   const priorKey = process.env.BREVO_TRANSACTIONAL_API_KEY;
   process.env.BREVO_TRANSACTIONAL_API_KEY = "fixture";
   t.after(() => {
@@ -10,51 +11,82 @@ test("notifies the consultant, deduplicates accepted sends and retries transient
     else process.env.BREVO_TRANSACTIONAL_API_KEY = priorKey;
   });
 
+  const base = {
+    order_id: "order-1", consultant_id: "consultant-1", email: "consultant@example.test", attempts: 1,
+    title: "Nouvelle commande catalogue", message: "Client <A> a passé commande",
+    audience: "consultant", type: "catalogue", action_url: "/consultant/clients?view=orders&order=order-1",
+  };
   const jobs = [
-    { order_id: "order-1", order_number: "BC-001", recipient: "consultant@example.com", attempts: 1 },
-    { order_id: "order-2", order_number: "BC-002", recipient: "consultant@example.com", attempts: 2 },
-    { order_id: "order-3", order_number: "BC-003", recipient: "consultant@example.com", attempts: 1 },
-    { order_id: "order-4", order_number: "BC-004", recipient: null, attempts: 1 },
+    { ...base, id: "consultant" },
+    { ...base, id: "customer", audience: "customer" },
+    { ...base, id: "duplicate" },
+    { ...base, id: "retry" },
+    { ...base, id: "exhausted", attempts: 5 },
+    { ...base, id: "provider-denied" },
+    { ...base, id: "missing", email: null },
   ];
-  const payloads = [];
+  const order = {
+    id: "order-1", order_number: "BC-001", created_at: "2026-12-04T15:00:00Z",
+    buyer: { name: "Client <A>", email: "client@example.test" }, seller: { name: "Alice Exemple" },
+    items: [{ label: "Article", unit_cents: 500, quantity: 2 }],
+    total_cents: 1000, shipping_cents: 200, status: "pending", payment_status: "pending",
+  };
+  const payloads = new Map();
   t.mock.method(globalThis, "fetch", async (url, options) => {
     assert.equal(url, "https://api.brevo.com/v3/smtp/email");
     const payload = JSON.parse(options.body);
-    payloads.push(payload);
-    if (payload.subject.endsWith("BC-002")) {
+    const id = payload.headers.idempotencyKey.replace("tesami-notification-", "");
+    payloads.set(id, payload);
+    if (id === "duplicate") {
       return Response.json({ code: "duplicate_parameter", message: "Duplicate idempotency key" }, { status: 400 });
     }
-    return new Response(null, { status: payload.subject.endsWith("BC-003") ? 429 : 201 });
+    if (id === "provider-denied") {
+      return Response.json({ code: "permission_denied", message: "Provider private details" }, { status: 403 });
+    }
+    return new Response(null, { status: ["retry", "exhausted"].includes(id) ? 429 : 201 });
   });
   const updates = new Map();
   const db = {
     from(table) {
-      assert.equal(table, "crm_catalogue_consultant_emails");
+      if (table === "crm_orders") return {
+        select() { return this; },
+        eq() { return this; },
+        async maybeSingle() { return { data: order }; },
+      };
+      assert.equal(table, "notification_emails");
       return {
         update(payload) {
           return {
             eq(column, value) {
-              if (column === "order_id") updates.set(value, payload);
+              if (column === "id") updates.set(value, payload);
               return this;
             },
+            gte() { return this; },
             async lte() { return { error: null }; },
           };
         },
       };
     },
     async rpc(name) {
-      assert.equal(name, "claim_catalogue_consultant_emails");
+      assert.equal(name, "claim_notification_emails");
       return { data: jobs };
     },
   };
-  assert.deepEqual(await sendPendingCatalogueConsultantEmails(db), { sent: 2, failed: 1 });
-  assert.equal(payloads.length, 3);
-  assert.deepEqual(payloads[0].to, [{ email: "consultant@example.com" }]);
-  assert.match(payloads[0].textContent, /\/consultant\/clients\?view=orders/);
-  assert.equal(payloads[0].headers.idempotencyKey, "catalogue-consultant-order-1");
-  assert.equal(updates.get("order-1").state, "sent");
-  assert.equal(updates.get("order-2").state, "sent");
-  assert.equal(updates.get("order-3").state, "queued");
-  assert.ok(updates.get("order-3").next_at);
-  assert.equal(updates.get("order-4").state, "failed");
+  assert.deepEqual(await sendPendingNotificationEmails(db), { sent: 3, failed: 3 });
+  assert.equal(payloads.size, 6);
+  const consultant = payloads.get("consultant");
+  assert.deepEqual(consultant.to, [{ email: "consultant@example.test" }]);
+  assert.match(consultant.htmlContent, /notification-commande\/order-1/);
+  assert.match(consultant.htmlContent, /Client &lt;A&gt;/);
+  assert.equal(consultant.attachment[0].name, "BC-001.pdf");
+  assert.ok((await PDFDocument.load(Buffer.from(consultant.attachment[0].content, "base64"))).getPageCount() >= 1);
+  assert.deepEqual(payloads.get("customer").to, [{ email: "client@example.test" }]);
+  assert.match(payloads.get("customer").textContent, /Alice Exemple/);
+  assert.equal(payloads.get("customer").attachment, undefined);
+  assert.equal(updates.get("duplicate").state, "sent");
+  assert.equal(updates.get("retry").state, "queued");
+  assert.ok(updates.get("retry").next_at);
+  assert.equal(updates.get("exhausted").state, "failed");
+  assert.equal(updates.get("provider-denied").last_error, "Brevo HTTP 403 · permission_denied");
+  assert.match(updates.get("missing").last_error, /destinataire/);
 });

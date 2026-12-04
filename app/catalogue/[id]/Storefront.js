@@ -23,7 +23,7 @@ const universes = [
 
 const pageSize = 24;
 
-export default function Storefront({ id, token, products, name, consultant, context, preview }) {
+export default function Storefront({ id, token, products, name, consultant, context, preview, viaQr }) {
   const meeting = context === "meeting";
   const [universe, setUniverse] = useState("");
   const [limit, setLimit] = useState(pageSize);
@@ -111,7 +111,7 @@ export default function Storefront({ id, token, products, name, consultant, cont
     try {
       const key = submission ?? crypto.randomUUID();
       setSubmission(key);
-      const result = await catalogueCheckout(id, token, { cart, code, mode, submission: key, total: quote.total }, form);
+      const result = await catalogueCheckout(id, token, { cart, code, mode, submission: key, total: quote.total, viaQr }, form);
       if (result.error) setMessage(result.error);
       else {
         setQuantities({});

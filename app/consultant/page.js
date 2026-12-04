@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Briefcase, ChartNoAxesCombined, CalendarDays, CreditCard, FileText, Gift, GraduationCap, MapPin, Sparkles, Truck, Users } from "lucide-react";
+import { Bell, Briefcase, ChartNoAxesCombined, CalendarDays, CreditCard, FileText, Gift, GraduationCap, MapPin, Sparkles, Truck, Users } from "lucide-react";
 import { createServerSupabase } from "../../lib/supabase/server";
 import styles from "./consultant.module.css";
 
@@ -7,6 +7,7 @@ export const metadata = { title: "Espace Consultant · TESAMI" };
 
 const sections = [
   { title: "Clients", links: [
+    ["/consultant/notifications", "Notifications", "Consulte tes commandes, rappels et annonces.", Bell],
     ["/consultant/catalogue", "Mon catalogue", "Partage ton catalogue Chogan et suis ses commandes.", Gift],
     ["/consultant/clients", "Mes clients et rappels", "Gère tes fiches, anniversaires et relances.", Users],
     ["/consultant/factures", "Toutes mes factures", "Importe, classe et exporte tes factures.", FileText],
