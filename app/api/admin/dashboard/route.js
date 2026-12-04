@@ -1,11 +1,50 @@
-import {createServerSupabase} from "../../../../lib/supabase/server";
-import {createAdminSupabase} from "../../../../lib/supabase/admin";
-export async function GET(){
- const s=await createServerSupabase();const {data:{user}}=await s.auth.getUser();if(!user)return Response.json({error:"Connexion requise"},{status:401});const {data:me}=await s.from("profiles").select("is_admin").eq("id",user.id).single();if(!me?.is_admin)return Response.json({error:"Accès administrateur requis"},{status:403});
- const admin=createAdminSupabase();const now=new Date(),start=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),1)).toISOString();
- const [{data:profiles},{data:settings},{data:payments}]=await Promise.all([admin.from("profiles").select("id,plan,subscription_status,created_at"),admin.from("app_settings").select("monthly_price,currency").eq("id","main").single(),admin.from("billing_events").select("amount,currency,status,created_at").gte("created_at",new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth()-5,1)).toISOString())]);
- const p=profiles||[],price=Number(settings?.monthly_price||0),pro=p.filter(x=>x.plan==="pro"&&x.subscription_status!=="grace_expired").length,pastDue=p.filter(x=>x.subscription_status==="past_due").length,newUsers=p.filter(x=>new Date(x.created_at)>=new Date(start)).length;
- const paid=(payments||[]).filter(x=>["paid","completed","active","approved"].includes(String(x.status).toLowerCase()));const revenue=paid.reduce((n,x)=>n+Number(x.amount||0),0);
- const months=[];for(let i=5;i>=0;i--){const d=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth()-i,1)),next=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,1));const created=p.filter(x=>{const t=new Date(x.created_at);return t>=d&&t<next}).length;const monthPayments=(payments||[]).filter(x=>{const t=new Date(x.created_at);return t>=d&&t<next&&["paid","completed","active","approved"].includes(String(x.status).toLowerCase())});months.push({key:d.toISOString().slice(0,7),label:d.toLocaleDateString("fr-FR",{month:"short"}),signups:created,revenue:monthPayments.reduce((n,x)=>n+Number(x.amount||0),0)})}
- return Response.json({stats:{users:p.length,pro,mrr:pro*price,past_due:pastDue,new_users:newUsers,revenue,currency:settings?.currency||"EUR"},months});
+import { createAdminSupabase } from "../../../../lib/supabase/admin";
+import { getConsultantAdmin } from "../../../admin/consultants/access";
+
+export async function GET() {
+  const { status } = await getConsultantAdmin();
+  if (status !== 200) return Response.json({ error: "Accès administrateur requis" }, { status });
+
+  const db = createAdminSupabase();
+  const now = new Date();
+  const monthStart = offset => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + offset, 1));
+  const [accounts, pricing, payments] = await Promise.all([
+    db.from("profiles").select("id,plan,subscription_status,created_at").is("deletion_requested_at", null),
+    db.from("app_settings").select("monthly_price,currency").eq("id", "main").single(),
+    db.rpc("admin_billing_totals", { p_since: monthStart(-5).toISOString() }),
+  ]);
+  if (accounts.error || pricing.error || payments.error) {
+    return Response.json({ error: "Indicateurs administratifs indisponibles." }, { status: 503 });
+  }
+
+  const profiles = accounts.data;
+  const monthlyRevenue = new Map(payments.data.map(row => [row.month, Number(row.revenue)]));
+  const months = Array.from({ length: 6 }, (_, index) => {
+    const start = monthStart(index - 5);
+    const end = monthStart(index - 4);
+    const key = start.toISOString().slice(0, 10);
+    return {
+      key,
+      label: start.toLocaleDateString("fr-FR", { month: "short", timeZone: "UTC" }),
+      signups: profiles.filter(profile => {
+        const created = new Date(profile.created_at);
+        return created >= start && created < end;
+      }).length,
+      revenue: monthlyRevenue.get(key) ?? 0,
+    };
+  });
+
+  const pro = profiles.filter(profile => profile.plan === "pro" && profile.subscription_status !== "grace_expired").length;
+  return Response.json({
+    stats: {
+      users: profiles.length,
+      pro,
+      mrr: pro * Number(pricing.data.monthly_price ?? 0),
+      past_due: profiles.filter(profile => profile.subscription_status === "past_due").length,
+      new_users: months.at(-1).signups,
+      revenue: months.reduce((total, month) => total + month.revenue, 0),
+      currency: pricing.data.currency || "EUR",
+    },
+    months,
+  });
 }

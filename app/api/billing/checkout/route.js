@@ -1,21 +1,26 @@
+import {beginBillingOperation} from "../../../../lib/payments/billing-operation";
 import {createServerSupabase} from "../../../../lib/supabase/server";
 import {createAdminSupabase} from "../../../../lib/supabase/admin";
 import {calculatePrice} from "../../../../lib/pricing";
 import {createMollieCustomer,createFirstMolliePayment} from "../../../../lib/payments/mollie";
 import {paypalCall} from "../../../../lib/payments/paypal";
+export const maxDuration=60;
 export async function POST(req){
+ let billing;
  try{
   const supabase=await createServerSupabase();const {data:{user}}=await supabase.auth.getUser();
   if(!user)return Response.json({error:"Connexion requise"},{status:401});
   const {provider,promoCode,expectedCents}=await req.json();if(!["mollie","paypal"].includes(provider))return Response.json({error:"Prestataire invalide"},{status:400});
   const admin=createAdminSupabase();
+  billing=await beginBillingOperation(admin,user.id);
+  if(billing.status!=="claimed")return Response.json({error:"Le compte ou le paiement est momentanément indisponible."},{status:409});
   const {data:settings}=await admin.from("app_settings").select("*").eq("id","main").single();
   const {data: tariff,error: tariffError}=await admin.from("subscription_prices").select("cents").eq("code","pro").single();
   if(tariffError||!tariff)return Response.json({error:"Tarif Pro indisponible."},{status:503});
   if(expectedCents!==tariff.cents)return Response.json({error:"Le tarif a changé. Recharge la page avant de payer."},{status:409});
   const price=calculatePrice({...settings,monthly_price:tariff.cents/100,currency:"EUR"},promoCode);
   const {data:profile,error:profileError}=await admin.from("profiles").select("*").eq("id",user.id).single();
-  if(profileError||!profile)return Response.json({error:"Compte de facturation indisponible."},{status:503});
+  if(profileError||!profile||profile.deletion_requested_at)return Response.json({error:"Compte de facturation indisponible."},{status:503});
   const subscriptionStatus=String(profile.subscription_status||"").toLowerCase();
   if(profile.subscription_id&&["active","trialing","approval_pending","approved","past_due","suspended"].includes(subscriptionStatus)){
    return Response.json({error:"Ce compte a déjà un abonnement ou un paiement en cours. Consulte le prestataire de paiement."},{status:409});
@@ -44,4 +49,5 @@ export async function POST(req){
   await admin.from("profiles").update({payment_provider:"paypal",subscription_id:sub.id,subscription_status:sub.status||"APPROVAL_PENDING"}).eq("id",user.id);
   return Response.json({url:approve});
  }catch(e){return Response.json({error:"Impossible de démarrer le paiement."},{status:500})}
+ finally{if(billing?.status==="claimed")await billing.release().catch(()=>null)}
 }
