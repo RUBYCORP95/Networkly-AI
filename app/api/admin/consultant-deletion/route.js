@@ -74,7 +74,7 @@ export async function POST(request) {
       .eq("account_id", id).eq("attempt", attempt).select("sheet_reviewed_at").single());
 
     step = "sheets";
-    await removeConsultantSectors(db, id, !!job.sheet_reviewed_at);
+    await removeConsultantSectors(db, id, target.account.directory_reference, !!job.sheet_reviewed_at);
     step = "storage";
     await removeConsultantObjects(db, id, attempt);
 
