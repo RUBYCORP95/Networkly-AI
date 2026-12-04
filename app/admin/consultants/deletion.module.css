@@ -38,3 +38,6 @@
 .summary dd { margin: 0; overflow-wrap: anywhere; font-weight: 650; }
 .actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .6rem; }
 .error { color: #a0192a; }
+
+.form .reviewCheck { display: flex; align-items: flex-start; }
+.form .reviewCheck input { width: auto; margin: .25rem 0 0; }

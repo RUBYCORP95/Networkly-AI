@@ -10,6 +10,8 @@ create table public.consultant_deletions (
   result text not null default 'running' check (result in ('running','failed','deleted')),
   subscription_status text not null default 'pending' check (subscription_status in ('pending','none','cancelled','failed')),
   failed_step text,
+  sheet_reviewed_by uuid,
+  sheet_reviewed_at timestamptz,
   attempt uuid,
   lease_until timestamptz
 );
@@ -172,7 +174,7 @@ grant execute on function public.claim_tesami_billing_operation(uuid,uuid),
   public.release_tesami_billing_operation(uuid,uuid) to service_role;
 
 create function public.claim_consultant_deletion(
-  p_actor uuid, p_target uuid, p_email text, p_reason text, p_attempt uuid
+  p_actor uuid, p_target uuid, p_email text, p_reason text, p_attempt uuid, p_sheet_reviewed boolean default false
 ) returns text language plpgsql security definer set search_path = '' as $$
 declare
   job public.consultant_deletions;
@@ -201,6 +203,11 @@ begin
     values (p_target, p_actor, nullif(p_reason, ''), p_attempt, now() + interval '10 minutes')
     on conflict (account_id) do update set
       attempt = excluded.attempt, lease_until = excluded.lease_until, result = 'running', failed_step = null;
+
+  if p_sheet_reviewed and job.result = 'failed' and job.failed_step = 'sheets' then
+    update public.consultant_deletions set sheet_reviewed_by = p_actor, sheet_reviewed_at = now()
+      where account_id = p_target;
+  end if;
 
   update auth.users set banned_until = 'infinity' where id = p_target;
   delete from auth.refresh_tokens where user_id = p_target::text;
@@ -311,10 +318,10 @@ end
 $$;
 
 revoke all on function public.assert_consultant_delete_dependencies() from public, anon, authenticated;
-revoke all on function public.claim_consultant_deletion(uuid,uuid,text,text,uuid) from public, anon, authenticated;
+revoke all on function public.claim_consultant_deletion(uuid,uuid,text,text,uuid,boolean) from public, anon, authenticated;
 revoke all on function public.finish_consultant_deletion(uuid,uuid) from public, anon, authenticated;
 revoke all on function public.consultant_deletion_objects(uuid,uuid) from public, anon, authenticated;
-grant execute on function public.claim_consultant_deletion(uuid,uuid,text,text,uuid),
+grant execute on function public.claim_consultant_deletion(uuid,uuid,text,text,uuid,boolean),
   public.finish_consultant_deletion(uuid,uuid), public.consultant_deletion_objects(uuid,uuid) to service_role;
 
 create function public.admin_billing_totals(p_since timestamptz)

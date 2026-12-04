@@ -12,6 +12,7 @@ export default function DeleteConsultant({ id, fromDetail = false, retry = false
   const [preview, setPreview] = useState(null);
   const [confirmation, setConfirmation] = useState("");
   const [reason, setReason] = useState("");
+  const [sheetReviewed, setSheetReviewed] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -20,6 +21,7 @@ export default function DeleteConsultant({ id, fromDetail = false, retry = false
     setPreview(null);
     setConfirmation("");
     setReason("");
+    setSheetReviewed(false);
     setError("");
     setLoading(true);
     dialog.current.showModal();
@@ -44,7 +46,7 @@ export default function DeleteConsultant({ id, fromDetail = false, retry = false
       const response = await fetch("/api/admin/consultant-deletion", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: preview.id, email: preview.email, confirmation, reason }),
+        body: JSON.stringify({ id: preview.id, email: preview.email, confirmation, reason, sheetReviewed }),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error);
@@ -84,6 +86,11 @@ export default function DeleteConsultant({ id, fromDetail = false, retry = false
             <input value={confirmation} onChange={event => setConfirmation(event.target.value)}
               autoComplete="off" spellCheck={false} disabled={submitting} />
           </label>
+          {preview.sheetReviewRequired && <label className={styles.reviewCheck}>
+            <input type="checkbox" checked={sheetReviewed} onChange={event => setSheetReviewed(event.target.checked)}
+              disabled={submitting} />
+            J’ai vérifié l’appartenance des anciennes lignes dans Google Sheets et retiré celles de ce compte.
+          </label>}
           {!retry && <label>Motif facultatif
             <textarea maxLength={500} value={reason} onChange={event => setReason(event.target.value)} disabled={submitting} />
           </label>}

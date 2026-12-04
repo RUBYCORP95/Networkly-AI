@@ -17,8 +17,14 @@ export async function GET(request) {
   const id = new URL(request.url).searchParams.get("id");
   if (!uuid.test(id ?? "") || id === actor) return reply({ error: "Compte invalide." }, 400);
   try {
-    const preview = await previewConsultant(createAdminSupabase(), id);
-    return preview ? reply(preview) : reply({ error: "Compte indisponible ou protégé." }, 404);
+    const db = createAdminSupabase();
+    const [preview, job] = await Promise.all([
+      previewConsultant(db, id),
+      db.from("consultant_deletions").select("result,failed_step").eq("account_id", id).maybeSingle(),
+    ]);
+    if (!preview) return reply({ error: "Compte indisponible ou protégé." }, 404);
+    const attempt = unwrap(job);
+    return reply({ ...preview, sheetReviewRequired: attempt?.result === "failed" && attempt.failed_step === "sheets" });
   } catch {
     return reply({ error: "Impossible de vérifier les données du consultant." }, 502);
   }
@@ -54,6 +60,7 @@ export async function POST(request) {
   try {
     const claim = unwrap(await db.rpc("claim_consultant_deletion", {
       p_actor: actor, p_target: id, p_email: body.email, p_reason: body.reason?.trim() ?? "", p_attempt: attempt,
+      p_sheet_reviewed: body.sheetReviewed === true,
     }));
     if (claim === "deleted") return reply({ ok: true });
     if (claim === "busy") return reply({ error: errors.busy }, 409);
@@ -63,11 +70,11 @@ export async function POST(request) {
     const target = await readConsultant(db, id);
     if (!target) throw new Error("Target unavailable");
     const subscription = await endSubscription(target.account);
-    unwrap(await db.from("consultant_deletions").update({ subscription_status: subscription })
-      .eq("account_id", id).eq("attempt", attempt).select("account_id").single());
+    const job = unwrap(await db.from("consultant_deletions").update({ subscription_status: subscription })
+      .eq("account_id", id).eq("attempt", attempt).select("sheet_reviewed_at").single());
 
     step = "sheets";
-    await removeConsultantSectors(db, id);
+    await removeConsultantSectors(db, id, !!job.sheet_reviewed_at);
     step = "storage";
     await removeConsultantObjects(db, id, attempt);
 
