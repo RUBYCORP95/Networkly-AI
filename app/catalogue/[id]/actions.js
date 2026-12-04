@@ -33,7 +33,8 @@ export async function catalogueCheckout(id, token, input, form) {
   }
   if (destination && destination.length > 500) return { error: messages.delivery };
 
-  const { data, error } = await createAdminSupabase().rpc("checkout_public_catalogue", {
+  const viaQr = customer && input.viaQr === true;
+  const { data, error } = await createAdminSupabase().rpc(viaQr ? "checkout_public_catalogue_qr" : "checkout_public_catalogue", {
     catalogue: id, context_token: token, cart, code_input: code, mode_input: mode,
     submission: customer ? input.submission : null, expected_total: customer ? input.total : null,
     customer_data: customer, destination,

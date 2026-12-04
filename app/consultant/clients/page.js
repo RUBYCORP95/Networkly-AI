@@ -177,6 +177,8 @@ async function AllOrders({ db, params }) {
   const size = 20;
   const query = db.from("crm_orders").select(orderFields + ",host_session_id,catalogue_request_id,delivery_address,client_id,crm_clients(name,email)", { count: "exact" })
     .order("order_date", { ascending: false }).order("created_at", { ascending: false }).order("id", { ascending: false }).range((page - 1) * size, page * size - 1);
+  const selectedOrder = typeof params.order === "string" && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(params.order);
+  if (selectedOrder) query.eq("id", params.order);
   const [orders, pending, processed] = await Promise.all([
     filterOrders(filterOrderDates(query, dates), filter),
     ...["pending", "processed"].map(status => filterOrders(filterOrderDates(
