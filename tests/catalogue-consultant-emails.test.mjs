@@ -36,6 +36,8 @@ test("sends catalogue receipts, records provider declines and retries transient 
     assert.equal(url, "https://api.brevo.com/v3/smtp/email");
     const payload = JSON.parse(options.body);
     const id = payload.headers.idempotencyKey.replace("tesami-notification-", "");
+    assert.equal(typeof payload.htmlContent, "string");
+    assert.equal(payload.textContent, undefined);
     payloads.set(id, payload);
     if (id === "duplicate") {
       return Response.json({ code: "duplicate_parameter", message: "Duplicate idempotency key" }, { status: 400 });
@@ -81,7 +83,7 @@ test("sends catalogue receipts, records provider declines and retries transient 
   assert.equal(consultant.attachment[0].name, "BC-001.pdf");
   assert.ok((await PDFDocument.load(Buffer.from(consultant.attachment[0].content, "base64"))).getPageCount() >= 1);
   assert.deepEqual(payloads.get("customer").to, [{ email: "client@example.test" }]);
-  assert.match(payloads.get("customer").textContent, /Alice Exemple/);
+  assert.match(payloads.get("customer").htmlContent, /Alice Exemple/);
   assert.equal(payloads.get("customer").attachment, undefined);
   assert.equal(updates.get("duplicate").state, "sent");
   assert.equal(updates.get("retry").state, "queued");
