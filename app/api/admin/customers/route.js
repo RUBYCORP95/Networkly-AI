@@ -3,7 +3,7 @@ import {createAdminSupabase} from "../../../../lib/supabase/admin";
 export async function GET(){
  const s=await createServerSupabase();const {data:{user}}=await s.auth.getUser();if(!user)return Response.json({error:"Connexion requise"},{status:401});
  const {data:me}=await s.from("profiles").select("is_admin").eq("id",user.id).single();if(!me?.is_admin)return Response.json({error:"Accès administrateur requis"},{status:403});
- const admin=createAdminSupabase();const {data,error}=await admin.from("profiles").select("id,full_name,company,plan,payment_provider,subscription_status,payment_failed_at,grace_period_ends_at,last_payment_at,created_at").order("created_at",{ascending:false});if(error)return Response.json({error:error.message},{status:500});
+ const admin=createAdminSupabase();const {data,error}=await admin.from("profiles").select("id,is_admin,full_name,company,plan,payment_provider,subscription_status,payment_failed_at,grace_period_ends_at,last_payment_at,created_at").is("deletion_requested_at",null).order("created_at",{ascending:false});if(error)return Response.json({error:error.message},{status:500});
  const profiles=data||[];
  const consultantStatuses=new Map();
  for(let start=0;start<profiles.length;start+=100){

@@ -8,7 +8,7 @@ export async function GET(request) {
   const { service, response } = await recruitmentSession(true);
   if (response) return response;
   const q = (new URL(request.url).searchParams.get("q") || "").trim().slice(0, 100);
-  let accounts = service.from("profiles").select("id,full_name,is_admin").order("full_name").limit(30);
+  let accounts = service.from("profiles").select("id,full_name,is_admin").is("deletion_requested_at",null).order("full_name").limit(30);
   if (q) accounts = uuid.test(q) ? accounts.eq("id", q) : accounts.ilike("full_name", `%${q.replace(/[\\%_]/g, "\\$&")}%`);
   const [settings, profiles] = await Promise.all([
     service.from("recruitment_settings").select("*").single(), accounts,
@@ -37,7 +37,7 @@ export async function PATCH(request) {
   if (input?.type !== "access" || !uuid.test(input.userId) || ![null, true, false].includes(input.allowed)) {
     return reply({ error: "Droit invalide." }, 400);
   }
-  const account = await service.from("profiles").select("is_admin").eq("id", input.userId).maybeSingle();
+  const account = await service.from("profiles").select("is_admin").is("deletion_requested_at",null).eq("id", input.userId).maybeSingle();
   if (account.error) return reply({ error: "Compte indisponible." }, 503);
   if (!account.data || account.data.is_admin) return reply({ error: "Sélectionne un compte consultant." }, 400);
   const grants = service.from("recruitment_access");

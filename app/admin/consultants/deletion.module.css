@@ -1,0 +1,43 @@
+.danger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .45rem;
+  padding: .55rem .8rem;
+  border: 1px solid #a0192a;
+  border-radius: .55rem;
+  background: #ad1c2d;
+  color: white;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.danger:disabled {
+  opacity: .55;
+  cursor: default;
+}
+
+.dialog {
+  width: min(36rem, calc(100% - 1.5rem));
+  max-height: calc(100dvh - 1.5rem);
+  margin: auto;
+  padding: clamp(1rem, 4vw, 2rem);
+  overflow: auto;
+  border: 1px solid #e1dfdd;
+  border-radius: 1rem;
+  background: white;
+  color: #242323;
+}
+
+.dialog::backdrop { background: rgb(15 14 14 / 62%); }
+.form, .form label { display: grid; gap: .55rem; }
+.form input, .form textarea { width: 100%; }
+.summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .6rem; }
+.summary dt { color: #504b49; font-size: .9rem; }
+.summary dd { margin: 0; overflow-wrap: anywhere; font-weight: 650; }
+.actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .6rem; }
+.error { color: #a0192a; }
+
+.form .reviewCheck { display: flex; align-items: flex-start; }
+.form .reviewCheck input { width: auto; margin: .25rem 0 0; }
