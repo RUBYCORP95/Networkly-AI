@@ -97,6 +97,10 @@ export default async function Page({ searchParams }) {
         <ShareCatalogue url={new URL(cataloguePath(config.id), origin).href} />
       </section>
       <section className={styles.panel}>
+        <h2>Codes promo</h2>
+        <Link href="/consultant/codes-promo">Gérer les offres de mon catalogue</Link>
+      </section>
+      <section className={styles.panel}>
         <h2>Livraison du catalogue</h2>
         <p>Les tarifs des <Link href="/consultant/modes-de-livraison">modes de livraison enregistrés</Link> s’appliquent
           sur le lien permanent. Sans configuration, le catalogue propose la livraison à domicile au tarif ci-dessous.</p>
