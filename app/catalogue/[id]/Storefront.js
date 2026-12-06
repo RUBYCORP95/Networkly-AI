@@ -23,8 +23,10 @@ const universes = [
 
 const pageSize = 24;
 
-export default function Storefront({ id, token, products, name, consultant, context, preview }) {
+export default function Storefront({ id, token, products, name, consultant, context, preview, checkoutOptions }) {
   const meeting = context === "meeting";
+  const deliveries = checkoutOptions?.deliveries ?? [];
+  const payments = checkoutOptions?.payments ?? [];
   const [universe, setUniverse] = useState("");
   const [limit, setLimit] = useState(pageSize);
   const [selected, setSelected] = useState(null);
@@ -33,12 +35,13 @@ export default function Storefront({ id, token, products, name, consultant, cont
   const [onlyAvailable, setOnlyAvailable] = useState(false);
   const [quantities, setQuantities] = useState({});
   const [code, setCode] = useState("");
-  const [mode, setMode] = useState("individual");
+  const [mode, setMode] = useState(checkoutOptions ? deliveries[0]?.id ?? "" : "individual");
+  const [payment, setPayment] = useState(payments.find(method => method.preferred)?.id ?? payments[0]?.id ?? "");
   const [quote, setQuote] = useState(null);
   const [submission, setSubmission] = useState(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  const [submitted, setSubmitted] = useState(false);
+  const [submitted, setSubmitted] = useState(null);
 
   useEffect(() => {
     if (preview) return;
@@ -63,6 +66,8 @@ export default function Storefront({ id, token, products, name, consultant, cont
   const subtotal = lines.reduce((sum, product) => sum + product.unit_cents * quantities[product.id], 0);
 
   const itemCount = cart.reduce((sum, line) => sum + line.quantity, 0);
+  const destinationRequired = !checkoutOptions || mode === "home" || mode === "relay";
+  const showDestination = !["pickup", "grouped"].includes(mode);
 
   function chooseUniverse(value) {
     setUniverse(value);
@@ -82,7 +87,7 @@ export default function Storefront({ id, token, products, name, consultant, cont
       setMessage("Le panier accepte jusqu’à 20 références.");
       return;
     }
-    setSubmitted(false);
+    setSubmitted(null);
     setSubmission(null);
     setQuantities(current => ({ ...current, [id]: Math.min(999, Math.max(0, value)) }));
     invalidate();
@@ -111,14 +116,14 @@ export default function Storefront({ id, token, products, name, consultant, cont
     try {
       const key = submission ?? crypto.randomUUID();
       setSubmission(key);
-      const result = await catalogueCheckout(id, token, { cart, code, mode, submission: key, total: quote.total }, form);
+      const result = await catalogueCheckout(id, token, { cart, code, mode, payment, submission: key, total: quote.total }, form);
       if (result.error) setMessage(result.error);
       else {
         setQuantities({});
         setQuote(null);
         setCode("");
         setSubmission(null);
-        setSubmitted(true);
+        setSubmitted(result);
       }
     } catch {
       setMessage("La réponse n’est pas arrivée. Réessayez pour confirmer l’envoi.");
@@ -226,7 +231,20 @@ export default function Storefront({ id, token, products, name, consultant, cont
 
       {!preview && <section id="panier" className={styles.checkout}>
         <h2>Panier</h2>
-        {submitted ? <p role="status">Votre commande a été transmise. Votre consultant vous contactera pour la suite et le paiement.</p>
+        {submitted ? <div role="status">
+          <p>Votre commande{submitted.number && " " + submitted.number} a été transmise.</p>
+          {typeof submitted.total === "number" && <p>Total TTC <strong>{formatEuros(submitted.total)}</strong></p>}
+          {submitted.payment ? <>
+            <p>Moyen de paiement choisi <strong>{submitted.payment.label}</strong></p>
+            {submitted.payment.instructions && <p className={styles.paymentInstructions}>{submitted.payment.instructions}</p>}
+            {submitted.payment.url && <a className={styles.primaryLink} href={submitted.payment.url}
+              target="_blank" rel="noopener noreferrer">Payer avec {submitted.payment.label}</a>}
+            {(submitted.payment.url || submitted.payment.instructions) && submitted.number &&
+              <p>Indiquez le numéro {submitted.number} si une référence vous est demandée.</p>}
+            {!submitted.payment.url && !submitted.payment.instructions && <p>Votre consultant vous indiquera comment régler.</p>}
+          </> : (submitted.paymentDue ?? true) &&
+            <p>Votre consultant vous contactera pour la suite et le paiement.</p>}
+        </div>
           : !cart.length && <p>Votre panier est vide.</p>}
         {!!cart.length && <>
           <ul className={styles.lines}>
@@ -251,8 +269,17 @@ export default function Storefront({ id, token, products, name, consultant, cont
               <option value="individual">À domicile</option>
               <option value="grouped">Groupée chez l’hôte</option>
             </select></label>}
-            <button type="button" disabled={busy} onClick={calculate}>Calculer le total</button>
+            {!!deliveries.length && <label>Livraison<select disabled={busy} value={mode}
+              onChange={event => { setMode(event.target.value); invalidate(); }}>
+              {deliveries.map(option => <option key={option.id} value={option.id}>
+                {option.label} · {option.cents ? formatEuros(option.cents) : "Gratuit"}
+              </option>)}
+            </select></label>}
+            <button type="button" disabled={busy || !mode} onClick={calculate}>Calculer le total</button>
           </div>
+          {checkoutOptions && !deliveries.length && <p role="status">
+            Aucun mode de livraison n’est disponible. Contactez votre consultant pour commander.
+          </p>}
           {quote && <>
             <dl className={styles.totals}>
               <div><dt>Articles</dt><dd>{formatEuros(quote.subtotal)}</dd></div>
@@ -266,12 +293,20 @@ export default function Storefront({ id, token, products, name, consultant, cont
               <label>Date de naissance<input name="customer_birth" type="date" autoComplete="bday" min="1900-01-01" max={parisDate()} required /></label>
               <label>E-mail<input name="customer_email" type="email" autoComplete="email" maxLength={254} required /></label>
               <label>Téléphone (facultatif)<input name="customer_phone" type="tel" autoComplete="tel" maxLength={40} /></label>
-              {mode !== "grouped" && <label>Adresse de livraison complète<textarea name="destination"
-                autoComplete="street-address" minLength={5} maxLength={500} required /></label>}
+              {showDestination && <label>{mode === "relay" ? "Nom et adresse du point relais" :
+                destinationRequired ? "Adresse de livraison complète" : "Précisions de livraison (facultatif)"}
+                <textarea name="destination" autoComplete={mode === "relay" ? "off" : "street-address"}
+                  minLength={destinationRequired ? 5 : undefined} maxLength={500} required={destinationRequired} />
+              </label>}
+              {quote.total > 0 && !!payments.length && <label>Moyen de paiement<select disabled={busy} value={payment}
+                onChange={event => setPayment(event.target.value)} required>
+                {payments.map(method => <option key={method.id} value={method.id}>{method.label}</option>)}
+              </select></label>}
               <label className={styles.check}><input name="consent" type="checkbox" required />
                 <span>J’accepte que mon consultant utilise ces informations pour retrouver ma fiche et traiter ma commande.</span>
               </label>
-              <button disabled={busy}>{busy ? "En cours…" : "Envoyer la commande"}</button>
+              <button disabled={busy}>{busy ? "En cours…" : quote.total > 0 &&
+                payments.some(method => method.id === payment && method.hasLink) ? "Valider et accéder au paiement" : "Envoyer la commande"}</button>
             </form>
           </>}
         </>}
