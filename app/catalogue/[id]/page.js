@@ -63,7 +63,7 @@ export default async function Page({ params, searchParams }) {
       <a href={cataloguePath(id, token)}>Ouvrir la vitrine publique</a>
     </div>}
     <Storefront key={JSON.stringify([id, token, preview])} id={id} token={token} products={products} preview={preview}
-      name={catalogue.name} consultant={seller.name} context={context?.kind} />
+      name={catalogue.name} consultant={seller.name} context={context?.kind} checkoutOptions={catalogue.checkoutOptions} />
     <footer id="contact" className={styles.footer}>
       <div className={styles.footerInner}>
         <div>

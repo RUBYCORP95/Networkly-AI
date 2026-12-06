@@ -1,6 +1,31 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { catalogueHandle, getVariants, loadCatalogueItems, searchCatalogueItems } from "../lib/crm/catalogue.js";
+import { catalogueCheckoutOptions } from "../lib/public-catalogue/checkout-options.mjs";
+
+test("public checkout uses saved active options and keeps payment details out of the catalogue page", () => {
+  const grouped = { id: "grouped", label: "Livraison groupée", cents: 0 };
+  const pickup = { id: "pickup", label: "Remise en main propre", cents: 900 };
+  const seller = {
+    delivery_modes: [{ ...pickup, active: true }, { ...grouped, active: true },
+      { id: "home", label: "Livraison à domicile", cents: 450, active: false }],
+    payment_links: [
+      { id: "wero", label: "Wero", type: "wero", url: "https://example.test/pay", active: true, default: true },
+      { id: "cash", label: "Espèces", type: "cash", instructions: "Sur place", active: false },
+      { label: "Virement", url: "https://example.test/transfer" },
+    ],
+  };
+  assert.deepEqual(catalogueCheckoutOptions(seller, 450), {
+    deliveries: [pickup, grouped],
+    payments: [
+      { id: "wero", label: "Wero", hasLink: true, preferred: true },
+      { id: "legacy:2", label: "Virement", hasLink: true, preferred: false },
+    ],
+  });
+  assert.deepEqual(catalogueCheckoutOptions({ delivery_modes: null }, 450).deliveries,
+    [{ id: "home", label: "Livraison à domicile", cents: 450 }]);
+  assert.deepEqual(catalogueCheckoutOptions({ delivery_modes: [] }, 450).deliveries, []);
+});
 
 function product(id, title, { available = true, sku = "REF-" + id, price = "15.00" } = {}) {
   return {

@@ -51,7 +51,8 @@ test("notifies the consultant, deduplicates accepted sends and retries transient
   assert.equal(payloads.length, 3);
   assert.deepEqual(payloads[0].to, [{ email: "consultant@example.com" }]);
   assert.match(payloads[0].textContent, /\/consultant\/clients\?view=orders/);
-  assert.equal(payloads[0].headers.idempotencyKey, "catalogue-consultant-order-1");
+  assert.equal(payloads[0].headers.IdempotencyKey, "order-1");
+  assert.match(payloads[0].htmlContent, /Consulter les bons de commande/);
   assert.equal(updates.get("order-1").state, "sent");
   assert.equal(updates.get("order-2").state, "sent");
   assert.equal(updates.get("order-3").state, "queued");

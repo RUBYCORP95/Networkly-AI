@@ -207,6 +207,7 @@
 .filters label, .form label { display: grid; min-width: 0; gap: .35rem; font-weight: 620; font-size: .9rem; }
 .filters label:first-child { flex: 1 1 15rem; }
 .store input:not([type=checkbox]), .store select, .store textarea {
+  box-sizing: border-box;
   background: var(--card);
   color: var(--ink);
   border: 1px solid #ab8c7d;
@@ -303,6 +304,7 @@
 .lines button { padding-inline: .7rem; }
 .totals dd { margin: 0; }
 .form { display: grid; gap: .8rem; }
+.paymentInstructions { white-space: pre-wrap; overflow-wrap: anywhere; }
 
 .dialog {
   position: fixed;

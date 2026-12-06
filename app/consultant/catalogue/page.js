@@ -97,9 +97,11 @@ export default async function Page({ searchParams }) {
         <ShareCatalogue url={new URL(cataloguePath(config.id), origin).href} />
       </section>
       <section className={styles.panel}>
-        <h2>Livraison à domicile</h2>
+        <h2>Livraison du catalogue</h2>
+        <p>Les tarifs des <Link href="/consultant/modes-de-livraison">modes de livraison enregistrés</Link> s’appliquent
+          sur le lien permanent. Sans configuration, le catalogue propose la livraison à domicile au tarif ci-dessous.</p>
         <form action={configureCatalogue} className={styles.form}>
-          <label>Frais de livraison (€)<input name="shipping" type="number" min="0" max="999999.99" step=".01"
+          <label>Tarif par défaut (€)<input name="shipping" type="number" min="0" max="999999.99" step=".01"
             defaultValue={(config.shipping_cents / 100).toFixed(2)} required /></label>
           <button>Enregistrer les frais de livraison</button>
         </form>
