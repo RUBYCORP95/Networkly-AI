@@ -116,7 +116,9 @@ export default function Storefront({ id, token, products, name, consultant, cont
     try {
       const key = submission ?? crypto.randomUUID();
       setSubmission(key);
-      const result = await catalogueCheckout(id, token, { cart, code, mode, payment, submission: key, total: quote.total }, form);
+      const result = await catalogueCheckout(id, token, {
+        cart, code, mode, payment, submission: key, total: quote.total, giftId: quote.giftId,
+      }, form);
       if (result.error) setMessage(result.error);
       else {
         setQuantities({});
@@ -233,6 +235,7 @@ export default function Storefront({ id, token, products, name, consultant, cont
         <h2>Panier</h2>
         {submitted ? <div role="status">
           <p>Votre commande{submitted.number && " " + submitted.number} a été transmise.</p>
+          {submitted.gift && <p>Produit offert <strong>{submitted.gift}</strong></p>}
           {typeof submitted.total === "number" && <p>Total TTC <strong>{formatEuros(submitted.total)}</strong></p>}
           {submitted.payment ? <>
             <p>Moyen de paiement choisi <strong>{submitted.payment.label}</strong></p>
@@ -262,7 +265,8 @@ export default function Storefront({ id, token, products, name, consultant, cont
           </ul>
           <p>Sous-total affiché <strong>{formatEuros(subtotal)}</strong></p>
           <div className={styles.filters}>
-            <label>Code promo<input maxLength={30} disabled={busy} value={code}
+            <label>Code promo (facultatif)<input maxLength={30} autoComplete="off" autoCapitalize="characters"
+              spellCheck={false} disabled={busy} value={code}
               onChange={event => { setCode(event.target.value); invalidate(); }} /></label>
             {meeting && <label>Livraison<select disabled={busy} value={mode}
               onChange={event => { setMode(event.target.value); invalidate(); }}>
@@ -284,6 +288,7 @@ export default function Storefront({ id, token, products, name, consultant, cont
             <dl className={styles.totals}>
               <div><dt>Articles</dt><dd>{formatEuros(quote.subtotal)}</dd></div>
               <div><dt>Remise</dt><dd>{formatEuros(quote.savings)}</dd></div>
+              {quote.gift && <div><dt>Produit offert</dt><dd>{quote.gift}</dd></div>}
               <div><dt>Livraison</dt><dd>{formatEuros(quote.shipping)}</dd></div>
               <div><dt>Total TTC</dt><dd>{formatEuros(quote.total)}</dd></div>
             </dl>
