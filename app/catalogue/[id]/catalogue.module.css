@@ -124,8 +124,10 @@
 .store .privateLink {
   display: inline-flex;
   align-items: center;
-  padding-inline: 1.25rem;
-  border-color: #f5bf91;
+  min-height: 2.75rem;
+  padding: .65rem 1.25rem;
+  border: 1px solid #f5bf91;
+  border-radius: .18rem;
   color: #fff1df;
   text-decoration: none;
 }
