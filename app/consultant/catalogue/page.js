@@ -4,11 +4,12 @@ import { requireConsultant } from "../../../lib/auth/consultant";
 import { parisDate } from "../../../lib/crm/dates.mjs";
 import { hostLinkActive } from "../../../lib/crm/hosts.mjs";
 import { catalogueContact, defaultCatalogueName, maxCatalogueNameLength } from "../../../lib/public-catalogue/model.mjs";
+import { inspirationsPath } from "../../../lib/public-catalogue/inspirations";
 import { cataloguePath } from "../../../lib/public-catalogue/server";
 import { createAdminSupabase } from "../../../lib/supabase/admin";
 import { createServerSupabase } from "../../../lib/supabase/server";
 import styles from "../consultant.module.css";
-import { configureCatalogue } from "./actions";
+import { configureCatalogue, configureInspirationPassword } from "./actions";
 import ShareCatalogue from "./ShareCatalogue";
 
 export const metadata = { title: "Mon catalogue · TESAMI" };
@@ -19,6 +20,8 @@ const messages = {
   invalid: "Vérifie le montant de la livraison.",
   name: "Le nom doit tenir sur une ligne et comporter au maximum 40 caractères.",
   contact: "Vérifie le format de l’adresse e-mail et du numéro de téléphone.",
+  "inspiration-password": "Saisis le même mot de passe dans les deux champs (12 à 128 caractères).",
+  "inspiration-saved": "Mot de passe enregistré. Tu peux le transmettre à tes invités.",
   failed: "Le catalogue n’a pas pu être enregistré.",
 };
 
@@ -49,6 +52,13 @@ export default async function Page({ searchParams }) {
   if (catalogue.error || seller.error || hosts.error || counts.error) throw new Error("Catalogue indisponible");
 
   const config = catalogue.data;
+  const privateAccess = config
+    ? await db.from("catalogue_inspiration_access").select("catalogue_id").eq("catalogue_id", config.id).maybeSingle()
+    : { data: null };
+  const privateAccessUnavailable = Boolean(privateAccess.error);
+  if (privateAccess.error && !["42P01", "PGRST205"].includes(privateAccess.error.code)) {
+    throw new Error("Accès au catalogue privé indisponible");
+  }
   const contact = config && seller.data ? catalogueContact(config, seller.data) : null;
   const result = (await searchParams).result;
   const activeHosts = hosts.data.filter(host => hostLinkActive(host, parisDate()));
@@ -95,6 +105,25 @@ export default async function Page({ searchParams }) {
         <h2>Lien permanent</h2>
         {!config.enabled && <p>Ce catalogue a été désactivé par l’administration.</p>}
         <ShareCatalogue url={new URL(cataloguePath(config.id), origin).href} />
+      </section>
+      <section id="catalogue-prive" className={styles.panel}>
+        <h2>Catalogue privé des inspirations</h2>
+        {privateAccessUnavailable ? <p>La configuration du catalogue privé est momentanément indisponible.</p> : <>
+        <p>Choisis un mot de passe, puis communique-le aux personnes que tu souhaites inviter.</p>
+        <form action={configureInspirationPassword} className={styles.form}>
+          <label>{privateAccess.data ? "Nouveau mot de passe" : "Mot de passe"}
+            <input name="inspiration_password" type="password" autoComplete="new-password" minLength={12} maxLength={128} required />
+          </label>
+          <label>Confirmer le mot de passe
+            <input name="inspiration_confirmation" type="password" autoComplete="new-password" minLength={12} maxLength={128} required />
+          </label>
+          <button>{privateAccess.data ? "Remplacer le mot de passe" : "Créer un mot de passe"}</button>
+        </form>
+        {privateAccess.data && <>
+          <p>Changer le mot de passe ferme les accès déjà ouverts.</p>
+          <ShareCatalogue url={new URL(inspirationsPath(config.id), origin).href} />
+        </>}
+        </>}
       </section>
       <section className={styles.panel}>
         <h2>Livraison à domicile</h2>
