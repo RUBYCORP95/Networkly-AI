@@ -62,8 +62,10 @@ export default async function Page({ searchParams }) {
   const contact = config && seller.data ? catalogueContact(config, seller.data) : null;
   const result = (await searchParams).result;
   const activeHosts = hosts.data.filter(host => hostLinkActive(host, parisDate()));
-  const origin = process.env.VERCEL_ENV === "production" ? "https://app.tesami.fr" :
-    process.env.NEXT_PUBLIC_APP_URL || "https://app.tesami.fr";
+  const previewHost = process.env.VERCEL_BRANCH_URL || process.env.VERCEL_URL;
+  const origin = process.env.VERCEL_ENV === "preview" && previewHost ? "https://" + previewHost :
+    process.env.VERCEL_ENV === "production" ? "https://app.tesami.fr" :
+      process.env.NEXT_PUBLIC_APP_URL || "https://app.tesami.fr";
   const totals = counts.data.reduce((sum, row) => ({ visits: sum.visits + row.visits, orders: sum.orders + row.orders }),
     { visits: 0, orders: 0 });
 
@@ -79,6 +81,10 @@ export default async function Page({ searchParams }) {
       <button>Créer mon catalogue public</button>
     </form>}
     {config && <>
+      <nav className={styles.orderActions} aria-label="Accès aux catalogues">
+        {config.enabled && <Link className={styles.crmAction} href={cataloguePath(config.id)}>Ouvrir mon catalogue public</Link>}
+        <a className={styles.crmAction} href="#catalogue-prive">Gérer l’accès au catalogue privé</a>
+      </nav>
       <section className={styles.panel}>
         <h2>Nom du catalogue</h2>
         <form action={configureCatalogue} className={styles.form}>

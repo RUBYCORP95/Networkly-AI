@@ -121,7 +121,15 @@
 .coverByline { margin: 1.75rem 0 1.35rem; color: #f1d5c5; }
 .coverByline a { color: #fff1df; font-weight: 650; }
 .coverContact { margin: 1rem 0 0; color: #f1d5c5; }
-.coverContact a { color: #fff1df; text-decoration: underline; }
+.store .privateLink {
+  display: inline-flex;
+  align-items: center;
+  padding-inline: 1.25rem;
+  border-color: #f5bf91;
+  color: #fff1df;
+  text-decoration: none;
+}
+.store .privateLink:hover { background: rgb(245 191 145 / 12%); }
 .store .primaryLink {
   display: inline-flex;
   align-items: center;

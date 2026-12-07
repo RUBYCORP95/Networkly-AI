@@ -23,7 +23,7 @@ const universes = [
 
 const pageSize = 24;
 
-export default function Storefront({ id, token, products, name, consultant, context, preview, viaQr }) {
+export default function Storefront({ id, token, products, name, consultant, context, preview, viaQr, privateCatalogueUrl }) {
   const meeting = context === "meeting";
   const [universe, setUniverse] = useState("");
   const [limit, setLimit] = useState(pageSize);
@@ -154,9 +154,9 @@ export default function Storefront({ id, token, products, name, consultant, cont
         <h1>Le catalogue <em>Chogan</em></h1>
         <p className={styles.coverByline}>Présenté par <a href="#contact">{consultant}</a></p>
         <a className={styles.primaryLink} href="#produits">Explorer le catalogue</a>
-        <p className={styles.coverContact}>
-          N’hésitez pas à <a href="#contact">me contacter</a> pour recevoir le catalogue des parfums.
-        </p>
+        <div className={styles.coverContact}>
+          <a className={styles.privateLink} href={privateCatalogueUrl}>Demander l’accès au catalogue privé</a>
+        </div>
       </div>
       <figure className={styles.coverImage}>
         <img src="/catalogue-assets/editorial.webp" alt="Parfums et soins Olfazeta sur des socles en pierre claire"

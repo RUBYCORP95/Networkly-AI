@@ -63,11 +63,8 @@ export default async function Page({ params, searchParams }) {
       <strong>Aperçu privé</strong> · {products.length} fiches
       <a href={cataloguePath(id, token)}>Ouvrir la vitrine publique</a>
     </div>}
-    <div className={styles.previewNotice}>
-      <a href={inspirationsPath(id)}>Demander l’accès au catalogue privé</a>
-    </div>
     <Storefront key={JSON.stringify([id, token, preview])} id={id} token={token} products={products} preview={preview} viaQr={via === "qr"}
-      name={catalogue.name} consultant={seller.name} context={context?.kind} />
+      name={catalogue.name} consultant={seller.name} context={context?.kind} privateCatalogueUrl={inspirationsPath(id)} />
     <footer id="contact" className={styles.footer}>
       <div className={styles.footerInner}>
         <div>
