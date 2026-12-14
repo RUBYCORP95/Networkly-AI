@@ -33,50 +33,53 @@ export default async function Page({ searchParams }) {
   const uid = await identity();
   const db = createAdminSupabase();
   const { tab, result } = await searchParams;
-  const [mine, market, products, requests, history] = await Promise.all([
-    db
-      .from("tesami_inventory")
-      .select("*")
-      .eq("owner_id", uid)
-      .order("reference"),
-    db
-      .from("tesami_inventory")
-      .select("id,title,reference,category,photo_url,available,location")
-      .eq("listed", true)
-      .neq("owner_id", uid)
-      .gt("available", 0)
-      .order("reference"),
-    db
-      .from("public_catalogue_products")
-      .select("id,title,reference")
-      .eq("visible", true)
-      .eq("verified", true)
-      .order("reference"),
-    db
-      .from("tesami_requests")
-      .select(
-        "*,tesami_stock!inner(owner_id,public_catalogue_products(reference,title))",
-      )
-      .eq("buyer", uid)
-      .order("updated", { ascending: false }),
-    db
-      .from("tesami_log")
-      .select(
-        "*,tesami_stock!inner(owner_id,public_catalogue_products(reference,title))",
-      )
-      .eq("tesami_stock.owner_id", uid)
-      .order("id", { ascending: false }),
-  ]);
+  const [mine, market, products, requests, history, coords] = await Promise.all(
+    [
+      db
+        .from("tesami_inventory")
+        .select("*")
+        .eq("owner_id", uid)
+        .order("reference"),
+      db.rpc("tesami_market", { uid }),
+      db
+        .from("public_catalogue_products")
+        .select("id,title,reference")
+        .eq("visible", true)
+        .eq("verified", true)
+        .order("reference"),
+      db
+        .from("tesami_requests")
+        .select(
+          "*,tesami_cases(closed,decision,opened),tesami_stock!inner(owner_id,public_catalogue_products(reference,title))",
+        )
+        .eq("buyer", uid)
+        .order("updated", { ascending: false }),
+      db
+        .from("tesami_log")
+        .select(
+          "*,tesami_stock!inner(owner_id,public_catalogue_products(reference,title))",
+        )
+        .eq("tesami_stock.owner_id", uid)
+        .order("id", { ascending: false }),
+      db.from("tesami_stock").select("id,lat,lng").eq("owner_id", uid),
+    ],
+  );
   const incoming = await db
     .from("tesami_requests")
     .select(
-      "*,tesami_stock!inner(owner_id,public_catalogue_products(reference,title))",
+      "*,tesami_cases(closed,decision,opened),tesami_stock!inner(owner_id,public_catalogue_products(reference,title))",
     )
     .eq("tesami_stock.owner_id", uid)
     .order("updated", { ascending: false });
-  const failed = [mine, market, products, requests, incoming, history].some(
-    (x) => x.error,
-  );
+  const failed = [
+    coords,
+    mine,
+    market,
+    products,
+    requests,
+    incoming,
+    history,
+  ].some((x) => x.error);
   return (
     <main className={styles.page}>
       <Link href="/consultant">← Espace consultant</Link>
@@ -89,13 +92,19 @@ export default async function Page({ searchParams }) {
       ) : (
         <Stock
           {...{ change, tab, result }}
-          mine={mine.data}
+          mine={mine.data.map((x) => ({
+            ...x,
+            ...coords.data.find((c) => c.id === x.id),
+          }))}
           market={market.data}
           products={products.data}
           requests={[
             ...incoming.data.map((r) => ({ ...r, incoming: true })),
             ...requests.data,
-          ].map(({ tesami_stock, deadline, ...r }) => ({
+          ].map(({ tesami_stock, tesami_cases, deadline, ...r }) => ({
+            ticket: tesami_cases.sort((a, b) =>
+              b.opened.localeCompare(a.opened),
+            )[0],
             ...r,
             ...tesami_stock.public_catalogue_products,
             deadline,

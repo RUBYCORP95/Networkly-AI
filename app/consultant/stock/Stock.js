@@ -1,6 +1,8 @@
 "use client";
 import { useState } from "react";
 import { useFormStatus } from "react-dom";
+import City from "./City";
+import { distance } from "../../../lib/crm/stock-distance.mjs";
 import css from "./stock.module.css";
 const tabs = ["Mon stock", "Réseau", "Réservations", "Historique"];
 const status = {
@@ -50,7 +52,16 @@ export default function Stock({
   const [query, search] = useState("");
   const low = mine.filter((x) => x.available <= x.threshold);
   const total = (fn) => mine.reduce((sum, x) => sum + fn(x), 0);
-  const rows = [mine, market, requests, history][view].filter((x) =>
+  const [origin, locate] = useState(null);
+  const [radius, range] = useState(50);
+  const [team, restrict] = useState(false);
+  const nearby = market
+    .map((x) => ({ ...x, km: distance(origin, x) }))
+    .filter(
+      (x) => (!team || x.team) && (!origin || (x.km != null && x.km <= radius)),
+    )
+    .sort((a, b) => a.km - b.km);
+  const rows = [mine, nearby, requests, history][view].filter((x) =>
     (Array.isArray(x)
       ? x.join(" ")
       : [x.reference, x.title, x.category, x.location].join(" ")
@@ -163,6 +174,38 @@ export default function Stock({
         value={query}
         onChange={(e) => search(e.target.value)}
       />
+      {view === 1 && (
+        <article>
+          <label>
+            <input
+              type="checkbox"
+              checked={team}
+              onChange={(e) => restrict(e.target.checked)}
+            />{" "}
+            Mon équipe uniquement (même parrain)
+          </label>
+          <City onPick={locate} />
+          {origin && (
+            <label>
+              Rayon entre communes
+              <select
+                value={radius}
+                onChange={(e) => range(Number(e.target.value))}
+              >
+                {[5, 10, 25, 50, 100, 250].map((n) => (
+                  <option key={n} value={n}>
+                    {n} km
+                  </option>
+                ))}
+              </select>
+              <small>
+                Les produits sans commune localisée sont masqués. Efface le
+                point de départ pour les retrouver.
+              </small>
+            </label>
+          )}
+        </article>
+      )}
       {view === 3 && <button onClick={download}>Exporter en CSV</button>}
       {!rows.length && (
         <p>
@@ -229,14 +272,7 @@ export default function Stock({
                           defaultValue={x.cost ?? ""}
                         />
                       </label>
-                      <label>
-                        Ville visible du réseau
-                        <input
-                          name="location"
-                          maxLength={80}
-                          defaultValue={x.location}
-                        />
-                      </label>
+                      <City initial={x} />
                       <label>
                         <input
                           type="checkbox"
@@ -252,8 +288,9 @@ export default function Stock({
               ) : view === 1 ? (
                 <>
                   <p>
-                    {x.location || "Ville non précisée"} · {x.available}{" "}
-                    disponible(s)
+                    {x.location || "Ville non précisée"}{" "}
+                    {x.km != null && " · ≈ " + Math.round(x.km) + " km"}{" "}
+                    {x.team && " · Mon équipe"} · {x.available} disponible(s)
                   </p>
                   <details>
                     <summary>Réserver</summary>
@@ -293,29 +330,54 @@ export default function Stock({
                         }) +
                         " (Paris)"}
                   </small>
-                  <form action={change}>
-                    {fields(x.stock, x.id)}
-                    {x.incoming && x.state === "pending" && (
-                      <>
-                        <Submit op="accepted">Accepter</Submit>
-                        <Submit op="refused">Refuser</Submit>
-                      </>
-                    )}
-                    {x.incoming &&
-                      x.state === "accepted" &&
-                      (x.delivery === "Sur place" ? (
-                        <Submit op="ready">Prête à retirer</Submit>
-                      ) : (
-                        <Submit op="sent">Confirmer l’expédition</Submit>
-                      ))}
-                    {!x.incoming && ["ready", "sent"].includes(x.state) && (
-                      <Submit op="done">Confirmer la réception</Submit>
-                    )}
-                    {(x.state === "accepted" ||
-                      (!x.incoming && x.state === "pending")) && (
-                      <Submit op="cancelled">Annuler</Submit>
-                    )}
-                  </form>
+                  {x.ticket?.decision && <p>Décision · {x.ticket.decision}</p>}
+                  {x.ticket && !x.ticket.closed ? (
+                    <p>Litige en cours · réception suspendue</p>
+                  ) : (
+                    <>
+                      <form action={change}>
+                        {fields(x.stock, x.id)}
+                        {x.incoming && x.state === "pending" && (
+                          <>
+                            <Submit op="accepted">Accepter</Submit>
+                            <Submit op="refused">Refuser</Submit>
+                          </>
+                        )}
+                        {x.incoming &&
+                          x.state === "accepted" &&
+                          (x.delivery === "Sur place" ? (
+                            <Submit op="ready">Prête à retirer</Submit>
+                          ) : (
+                            <Submit op="sent">Confirmer l’expédition</Submit>
+                          ))}
+                        {!x.incoming && ["ready", "sent"].includes(x.state) && (
+                          <Submit op="done">Confirmer la réception</Submit>
+                        )}
+                        {(x.state === "accepted" ||
+                          (!x.incoming && x.state === "pending")) && (
+                          <Submit op="cancelled">Annuler</Submit>
+                        )}
+                      </form>
+                      {["ready", "sent"].includes(x.state) && (
+                        <details>
+                          <summary>Signaler un litige</summary>
+                          <form action={change}>
+                            {fields(x.stock, x.id)}
+                            <label>
+                              Décris le problème à l’administration
+                              <input
+                                name="reason"
+                                minLength={4}
+                                maxLength={500}
+                                required
+                              />
+                            </label>
+                            <Submit op="report">Suspendre la réception</Submit>
+                          </form>
+                        </details>
+                      )}
+                    </>
+                  )}
                 </>
               )}
             </article>
