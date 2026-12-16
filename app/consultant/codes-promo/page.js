@@ -24,7 +24,7 @@ async function loadProducts() {
   const products = [];
   const batchSize = 500;
   for (let offset = 0; ; offset += batchSize) {
-    const { data, error } = await db.from("public_catalogue_products").select("id,reference,title,format,available")
+    const { data, error } = await db.from("public_catalogue_products").select("id,reference,title,format,available:stock_available")
       .eq("visible", true).eq("verified", true).order("title").order("id").range(offset, offset + batchSize - 1);
     if (error) return null;
     products.push(...data);

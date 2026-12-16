@@ -7,9 +7,9 @@ import { hostUuid } from "../../../lib/crm/hosts.mjs";
 import { cataloguePath } from "../../../lib/public-catalogue/server";
 import { catalogueVisualPath, catalogueVisualUrl } from "../../../lib/public-catalogue/visuals.mjs";
 import styles from "../../consultant/consultant.module.css";
-import { savePromo, toggleCatalogue } from "./actions";
+import { saveCatalogueStock, savePromo, toggleCatalogue } from "./actions";
 import ProductForm from "./ProductForm";
-import { catalogueAdminUrl, imageUrl, isProductId } from "./review.mjs";
+import { catalogueAdminUrl, imageUrl, isProductId, maxCatalogueStock } from "./review.mjs";
 import reviewStyles from "./review.module.css";
 
 export const metadata = { title: "Administration du catalogue · TESAMI" };
@@ -20,6 +20,13 @@ const messages = {
   published: "Fiche publiée dans le catalogue.",
   invalid: "Vérifie les champs obligatoires et les éléments de validation de la fiche.",
   failed: "Enregistrement impossible. Vérifie notamment que la référence est unique.",
+};
+
+const stockMessages = {
+  "stock-saved": "Stock commun enregistré.",
+  "stock-invalid": "Saisis une quantité entière à partir de 0, ou laisse le champ vide.",
+  "stock-error": "Enregistrement du stock impossible. Réessaie dans un instant.",
+  "stock-conflict": "Le stock a changé depuis l’ouverture de la fiche. Vérifie la quantité affichée.",
 };
 
 function ProductCard({ item, selected, showStatus, params }) {
@@ -38,6 +45,7 @@ function ProductCard({ item, selected, showStatus, params }) {
       <div className={reviewStyles.cardText}>
         <strong>{item.title}</strong>
         <span>{item.reference}{showStatus && (item.visible ? " · Publiée" : " · Brouillon")}</span>
+        {item.stock_quantity !== null && <span>Stock commun · {item.stock_quantity}</span>}
       </div>
     </Link>
   </li>;
@@ -56,7 +64,7 @@ export default async function Page({ searchParams }) {
   const filters = { status, q: term };
   const returnParams = { ...filters, page };
   const from = (page - 1) * pageSize;
-  let list = db.from("public_catalogue_products").select("id,reference,title,visible,photo_url,draft_photo_path", { count: "exact" })
+  let list = db.from("public_catalogue_products").select("id,reference,title,visible,photo_url,draft_photo_path,stock_quantity", { count: "exact" })
     .order("reference").range(from, from + pageSize - 1);
   if (status !== "all") list = list.eq("visible", status === "published");
   if (term) {
@@ -133,6 +141,20 @@ export default async function Page({ searchParams }) {
         <button>Préremplir les notes officielles</button>
       </form>}
       {perfumeRef && !source && <p>Référence introuvable dans Expert Parfums.</p>}
+      {selected.data && <div id="stock-commun">
+        <h3>Stock commun</h3>
+        {Object.hasOwn(stockMessages, params.result) && <p role="status">{stockMessages[params.result]}</p>}
+        <form className={styles.form}
+          action={saveCatalogueStock.bind(null, String(selected.data.id), selected.data.stock_quantity, returnParams)}>
+          <label>Quantité en stock
+            <input name="stock_quantity" type="number" min={0} max={maxCatalogueStock} step={1}
+              defaultValue={selected.data.stock_quantity ?? ""} aria-describedby="stock-commun-aide" />
+          </label>
+          <p id="stock-commun-aide">Saisis 0 pour signaler une rupture. Un champ vide utilise la disponibilité de la fiche.
+            Mets à jour la quantité après avoir traité les commandes.</p>
+          <div className={styles.orderActions}><button type="submit">Enregistrer le stock</button></div>
+        </form>
+      </div>}
       <ProductForm key={selected.data ? selected.data.id + "/" + selected.data.visible : (source?.reference || "new")}
         product={product} returnParams={returnParams} />
     </section>}

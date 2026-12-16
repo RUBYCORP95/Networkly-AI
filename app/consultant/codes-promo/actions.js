@@ -37,7 +37,7 @@ export async function createCataloguePromo(form) {
   if (ids.some(id => typeof id !== "string" || !/^[1-9][0-9]{0,17}$/.test(id))) finish("invalid");
   if (ids.length) {
     const { data, error } = await createAdminSupabase().from("public_catalogue_products").select("id")
-      .in("id", ids).eq("visible", true).eq("verified", true).eq("available", true);
+      .in("id", ids).eq("visible", true).eq("verified", true).eq("stock_available", true);
     if (error) finish("error");
     if (data.length !== ids.length) finish("product");
   }
