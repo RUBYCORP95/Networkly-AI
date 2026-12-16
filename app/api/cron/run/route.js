@@ -1,3 +1,4 @@
+import {sendStockMail} from "../../../../lib/crm/stock-mail.mjs";
 import {sendPendingCatalogueConsultantEmails} from "../../../../lib/crm/catalogue-consultant-emails.mjs";
 import {sendPendingOrderEmails} from "../../../../lib/crm/order-emails";
 import {createAdminSupabase} from "../../../../lib/supabase/admin";
@@ -36,13 +37,14 @@ async function expireGrace(db){
 export async function GET(req){
  if(!authorized(req))return Response.json({error:"Non autorisé"},{status:401});
  const db=createAdminSupabase();
- const [publishJob,billingJob,crmJob,meetingOrdersJob,catalogueEmailsJob,catalogueCustomerEmailsJob]=await Promise.allSettled([
+ const [publishJob,billingJob,crmJob,meetingOrdersJob,catalogueEmailsJob,catalogueCustomerEmailsJob,stockJob]=await Promise.allSettled([
   publishDue(db),expireGrace(db),syncQueuedCrmCustomers(db),sendPendingMeetingOrders(db),sendPendingCatalogueConsultantEmails(db),
-  sendPendingOrderEmails(db,{catalogueOnly:true})
+  sendPendingOrderEmails(db,{catalogueOnly:true}),sendStockMail(db)
  ]);
  const published=publishJob.status==="fulfilled"?publishJob.value:[];
  const expired=billingJob.status==="fulfilled"?billingJob.value:0;
  const errors={};
+ if(stockJob.status==="rejected")errors.stock="Notifications de stock indisponibles";
  if(publishJob.status==="rejected")errors.publishing=publishJob.reason?.message||"Publication impossible";
  if(billingJob.status==="rejected")errors.billing=billingJob.reason?.message||"Traitement facturation impossible";
  if(crmJob.status==="rejected")errors.crmKlaviyo=crmJob.reason?.message||"Synchronisation Klaviyo indisponible";

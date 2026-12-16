@@ -1,0 +1,89 @@
+.stock {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  overflow-wrap: anywhere;
+}
+.stock section {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+  gap: 10px;
+}
+.stock section div,
+.stock article,
+.stock > form {
+  padding: 20px;
+  border: 1px solid #e6def6;
+  border-radius: 20px;
+  background: white;
+}
+.stock section div {
+  background: #f1edfc;
+  color: #523991;
+  font-size: 14px;
+}
+.stock strong {
+  display: block;
+  font-size: 25px;
+  margin-top: 8px;
+}
+.stock form,
+.stock nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-end;
+}
+.stock article form:not(:empty) {
+  margin-top: 16px;
+}
+.stock label {
+  display: block;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.stock input:not([type="checkbox"]),
+.stock select,
+.stock button {
+  display: block;
+  padding: 11px 14px;
+  max-width: 100%;
+  border: 1px solid #dcd4ed;
+  border-radius: 12px;
+  background: white;
+  color: #35285a;
+  font: inherit;
+  margin-top: 5px;
+}
+.stock input[type="number"] {
+  width: 130px;
+}
+.stock button,
+.stock summary {
+  cursor: pointer;
+  font-weight: 650;
+  color: #6038b2;
+}
+.stock form button,
+.stock button[aria-pressed="true"],
+.stock button:hover {
+  background: #54339e;
+  color: white;
+}
+.stock button:disabled {
+  opacity: 0.6;
+}
+.stock img {
+  float: right;
+  width: 68px;
+  height: 68px;
+  object-fit: contain;
+}
+.stock small {
+  display: block;
+  color: #605478;
+}
+.stock p {
+  margin: 10px 0;
+}
