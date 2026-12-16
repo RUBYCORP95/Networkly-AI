@@ -109,7 +109,21 @@ export default async function Page({ searchParams }) {
     <section id="mon-stock" className={styles.panel}>
       <h2>Mon stock</h2>
       {notice("mon-stock")}
-      <p>Ajoute tes produits à la main ou importe ton stock depuis Excel.</p>
+      <p>Pour importer ton stock, remplis une ligne par produit dans le modèle. Seules les colonnes Produit et Quantité sont obligatoires.</p>
+      <div className={styles.orderActions}>
+        <a className={styles.crmAction} href="/consultant/stock-equipe/excel?export=template" download>Télécharger le modèle Excel vierge</a>
+      </div>
+      <details>
+        <summary>Import et export Excel</summary>
+        <div className={styles.orderActions}>
+          <a href="/consultant/stock-equipe/excel?export=mine" download>Exporter mon stock</a>
+        </div>
+        <p>L’import met à jour la quantité pour une même référence ou, sans référence, pour un même nom. Une cellule Partagé vide conserve le partage existant et garde les nouveaux produits privés.</p>
+        <form className={styles.form} action="/consultant/stock-equipe/excel" method="post" encType="multipart/form-data">
+          <label>Fichier Excel (.xlsx)<input type="file" name="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required /></label>
+          <div className={styles.orderActions}><button type="submit">Importer le fichier Excel</button></div>
+        </form>
+      </details>
       <form className={styles.form} action={addStockItem}>
         <input type="hidden" name="id" value={randomUUID()} />
         <label>Produit<input name="product_name" maxLength={120} required /></label>
@@ -117,18 +131,6 @@ export default async function Page({ searchParams }) {
         <StockFields />
         <div className={styles.orderActions}><button type="submit">Ajouter au stock</button></div>
       </form>
-      <details>
-        <summary>Import et export Excel</summary>
-        <div className={styles.orderActions}>
-          <a href="/consultant/stock-equipe/excel?export=template" download>Télécharger le modèle Excel</a>
-          <a href="/consultant/stock-equipe/excel?export=mine" download>Exporter mon stock</a>
-        </div>
-        <p>Renseigne le produit et la quantité. L’import remplace la quantité pour une même référence ou, sans référence, pour un même nom. Dans la colonne Partagé, indique Oui ou Non. Une cellule vide conserve le partage existant et garde les nouveaux produits privés.</p>
-        <form className={styles.form} action="/consultant/stock-equipe/excel" method="post" encType="multipart/form-data">
-          <label>Fichier Excel (.xlsx)<input type="file" name="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required /></label>
-          <div className={styles.orderActions}><button type="submit">Importer le fichier Excel</button></div>
-        </form>
-      </details>
       {own ? <ul className={styles.trips}>{own.map(item => <li key={item.id}>
         <strong>{item.product_name}</strong>{item.reference && <p>Référence {item.reference}</p>}
         <form key={item.revision} className={styles.form} action={updateStockItem}>
