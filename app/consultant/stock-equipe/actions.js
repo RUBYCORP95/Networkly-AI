@@ -48,19 +48,24 @@ export async function addStockItem(form) {
   finish(error ? "error" : "saved", "mon-stock");
 }
 
-export async function updateStockItem(form) {
+export async function saveStockRows(rows) {
   const { db, userId } = await consultantStock();
-  const id = form.get("id");
-  const quantity = integer(form.get("quantity"), 0, 9999999);
-  const revision = integer(form.get("revision"), 1, 2147483646);
-  if (typeof id !== "string" || !hostUuid.test(id) || quantity === null || revision === null) {
-    finish("invalid", "mon-stock");
+  if (!Array.isArray(rows) || !rows.length || rows.length > 50) return [];
+  const saved = [];
+  for (let i = 0; i < rows.length; i += 5) {
+    await Promise.all(rows.slice(i, i + 5).map(async row => {
+      const { id, quantity, shared, revision } = row ?? {};
+      if (typeof id !== "string" || !hostUuid.test(id) || typeof shared !== "boolean" ||
+          !Number.isInteger(quantity) || quantity < 0 || quantity > 9999999 ||
+          !Number.isInteger(revision) || revision < 1 || revision > 2147483646) return;
+      const { data, error } = await db.from("consultant_stock_items")
+        .update({ quantity, shared, revision: revision + 1 })
+        .eq("id", id).eq("owner_id", userId).eq("revision", revision)
+        .select("id").maybeSingle();
+      if (!error && data) saved.push(id);
+    }));
   }
-
-  const { data, error } = await db.from("consultant_stock_items").update({
-    quantity, shared: form.get("shared") === "on", revision: revision + 1,
-  }).eq("id", id).eq("owner_id", userId).eq("revision", revision).select("id").maybeSingle();
-  finish(error ? "error" : data ? "saved" : "conflict", "mon-stock");
+  return saved;
 }
 
 export async function requestStockItem(form) {

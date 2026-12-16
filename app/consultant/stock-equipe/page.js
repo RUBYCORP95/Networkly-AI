@@ -1,11 +1,17 @@
 import { randomUUID } from "node:crypto";
+import { imageUrl } from "../../../lib/public-catalogue/visuals.mjs";
+import SharedCatalogue from "./SharedCatalogue";
+import { catalogueContact } from "../../../lib/public-catalogue/model.mjs";
+import { stockLocation } from "./location.mjs";
+import StockEditor from "./StockEditor";
+import stock from "./stock.module.css";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requireConsultant } from "../../../lib/auth/consultant";
 import { createAdminSupabase } from "../../../lib/supabase/admin";
 import { createServerSupabase } from "../../../lib/supabase/server";
 import styles from "../consultant.module.css";
-import { addStockItem, requestStockItem, resolveStockRequest, updateStockItem } from "./actions";
+import { addStockItem, resolveStockRequest } from "./actions";
 import { loadRows } from "./queries.mjs";
 
 export const metadata = { title: "Stock d’équipe · TESAMI" };
@@ -77,13 +83,46 @@ export default async function Page({ searchParams }) {
     searchParams,
     loadRows(() => db.from("consultant_stock_items").select("id,product_name,reference,quantity,shared,revision")
       .eq("owner_id", userId).order("product_name").order("id")),
-    loadRows(() => db.from("consultant_team_stock").select("id,product_name,reference,quantity,owner_name")
-      .neq("owner_id", userId).order("product_name").order("id")),
+    loadRows(() => db.from("consultant_team_stock").select("id,product_name,reference,quantity,owner_id,owner_name")
+      .order("product_name").order("id")),
     loadRows(() => db.from("consultant_stock_requests")
       .select("id,owner_id,requester_id,quantity,message,response,status,consultant_stock_items(product_name)")
       .or("requester_id.eq." + userId + ",owner_id.eq." + userId)
       .order("created_at", { ascending: false }).order("id")),
   ]);
+  const contacts = new Map();
+  const owners = [...new Set((shared ?? []).map(item => item.owner_id))];
+  for (let i = 0; i < owners.length; i += 100) {
+    const ids = owners.slice(i, i + 100);
+    const [profiles, catalogues] = await Promise.all([
+      db.from("crm_seller_profiles").select("owner_id,address,email,phone").in("owner_id", ids),
+      db.from("public_catalogues").select("owner_id,contact_email,contact_phone")
+        .eq("enabled", true).in("owner_id", ids),
+    ]);
+    const active = new Map((catalogues.data ?? []).map(row => [row.owner_id, row]));
+    for (const profile of profiles.data ?? []) {
+      const config = active.get(profile.owner_id);
+      const { email, phone } = config ? catalogueContact(config, profile) : {};
+      contacts.set(profile.owner_id, { ...stockLocation(profile.address), email, phone });
+    }
+  }
+  const catalogue = shared?.length ? await loadRows(() => db.from("public_catalogue_products")
+    .select("reference,title,category,photo_url").eq("visible", true).eq("verified", true).order("id")) : [];
+  const key = value => value?.trim().toUpperCase();
+  const byReference = new Map();
+  const byName = new Map();
+  for (const product of catalogue ?? []) {
+    if (product.reference) byReference.set(key(product.reference), product);
+    const name = key(product.title);
+    byName.set(name, byName.has(name) ? null : product);
+  }
+  function visual(item) {
+    const product = key(item.reference) ? byReference.get(key(item.reference)) : byName.get(key(item.product_name));
+    return { photo: imageUrl(product?.photo_url)?.href, category: product?.category || "Sans catégorie" };
+  }
+  const products = (shared ?? []).map(({ owner_id, ...item }) => ({
+    ...item, ...visual(item), mine: owner_id === userId, ...contacts.get(owner_id),
+  }));
   const consultantIds = [...new Set((requests ?? []).map(item => item.owner_id === userId ? item.requester_id : item.owner_id))];
   const otherConsultants = consultantIds.length
     ? await db.from("lead_team_memberships").select("user_id,applicant_name").in("user_id", consultantIds)
@@ -113,8 +152,8 @@ export default async function Page({ searchParams }) {
       <div className={styles.orderActions}>
         <a className={styles.crmAction} href="/consultant/stock-equipe/excel?export=template" download>Télécharger le modèle Excel vierge</a>
       </div>
-      <details>
-        <summary>Import et export Excel</summary>
+      <div className={stock.importBox}>
+        <h3>Importer mon stock</h3>
         <div className={styles.orderActions}>
           <a href="/consultant/stock-equipe/excel?export=mine" download>Exporter mon stock</a>
         </div>
@@ -123,7 +162,7 @@ export default async function Page({ searchParams }) {
           <label>Fichier Excel (.xlsx)<input type="file" name="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required /></label>
           <div className={styles.orderActions}><button type="submit">Importer le fichier Excel</button></div>
         </form>
-      </details>
+      </div>
       <form className={styles.form} action={addStockItem}>
         <input type="hidden" name="id" value={randomUUID()} />
         <label>Produit<input name="product_name" maxLength={120} required /></label>
@@ -131,36 +170,18 @@ export default async function Page({ searchParams }) {
         <StockFields />
         <div className={styles.orderActions}><button type="submit">Ajouter au stock</button></div>
       </form>
-      {own ? <ul className={styles.trips}>{own.map(item => <li key={item.id}>
-        <strong>{item.product_name}</strong>{item.reference && <p>Référence {item.reference}</p>}
-        <form key={item.revision} className={styles.form} action={updateStockItem}>
-          <input type="hidden" name="id" value={item.id} />
-          <input type="hidden" name="revision" value={item.revision} />
-          <StockFields item={item} />
-          <div className={styles.orderActions}><button type="submit">Enregistrer la disponibilité</button></div>
-        </form>
-      </li>)}</ul> : <p role="alert">Ton stock est temporairement indisponible.</p>}
+      {own ? <StockEditor items={own} /> : <p role="alert">Ton stock est temporairement indisponible.</p>}
     </section>
 
     <section id="stock-equipe" className={styles.panel}>
       <h2>Stock partagé</h2>
+      <p>Seuls les produits partagés avec une quantité supérieure à zéro apparaissent ici.</p>
       {notice("stock-equipe")}
       <div className={styles.orderActions}>
         <a href="/consultant/stock-equipe/excel?export=team" download>Exporter le stock total (Excel)</a>
       </div>
-      {shared ? shared.length ? <ul className={styles.trips}>{shared.map(item => <li key={item.id}>
-        <strong>{item.product_name}</strong>
-        <p>{item.reference && "Réf. " + item.reference + " · "}{item.owner_name} · {item.quantity} disponible{item.quantity > 1 ? "s" : ""}</p>
-        <details>
-          <summary>Demander ce produit</summary>
-          <form className={styles.form} action={requestStockItem}>
-            <input type="hidden" name="id" value={item.id} />
-            <label>Quantité souhaitée<input name="quantity" type="number" min={1} max={item.quantity} defaultValue={1} required /></label>
-            <label>Message au consultant (facultatif)<textarea name="message" maxLength={500} rows={2} /></label>
-            <button type="submit">Envoyer la demande</button>
-          </form>
-        </details>
-      </li>)}</ul> : <p>Aucun produit n’est partagé pour le moment.</p> : <p role="alert">Le stock partagé est temporairement indisponible.</p>}
+      {shared ? <SharedCatalogue products={products} /> :
+        <p role="alert">Le stock partagé est temporairement indisponible.</p>}
     </section>
 
     <section id="demandes" className={styles.panel}>
