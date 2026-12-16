@@ -4,6 +4,7 @@ import stockPhotos from "./stock-photos.json";
 import SharedCatalogue from "./SharedCatalogue";
 import { catalogueContact } from "../../../lib/public-catalogue/model.mjs";
 import { stockLocation } from "./location.mjs";
+import StockImport from "./StockImport";
 import StockEditor from "./StockEditor";
 import stock from "./stock.module.css";
 import Link from "next/link";
@@ -27,14 +28,16 @@ const messages = {
   invalid: "Vérifie les informations saisies.",
   conflict: "Les informations ont changé. Vérifie les données affichées et réessaie.",
   error: "La modification n’a pas pu être enregistrée.",
-  "excel-saved": "Import Excel terminé.",
-  "excel-file": "Ouvre le fichier dans Excel et enregistre-le au format .xlsx avant de réessayer.",
+  "excel-skipped": "Les lignes valides ont été traitées. Première erreur ci-dessous.",
+  "excel-saved": "Import terminé.",
+  "excel-file": "Utilise un fichier Excel (.xlsx) ou Numbers (.numbers) non protégé. Si besoin, exporte le fichier Numbers en Excel.",
   "excel-empty": "Aucune ligne de produit à importer.",
-  "excel-headers": "Le fichier doit avoir les colonnes Produit et Quantité dans la première ligne renseignée. Tu peux utiliser le modèle Excel.",
-  "excel-row": "Vérifie le nom du produit, la référence, la quantité entière et la valeur Oui ou Non dans Partagé.",
-  "excel-duplicate": "Cette référence ou ce nom de produit apparaît plusieurs fois dans le fichier.",
+  "excel-headers": "Le fichier doit avoir les colonnes Référence et Quantité dans la première ligne renseignée. Tu peux utiliser le modèle Excel.",
+  "excel-row": "Vérifie la référence et saisis une quantité entière entre 0 et 9 999 999.",
+  "excel-duplicate": "Cette référence apparaît plusieurs fois dans le fichier.",
+  "excel-catalogue": "Référence inconnue ou ambiguë dans le catalogue. Aucun changement enregistré.",
   "excel-ambiguous": "Plusieurs produits de ton stock correspondent à cette ligne. Rends leur référence unique avant de réessayer.",
-  "excel-size": "Prépare un fichier .xlsx de 2 Mo maximum et jusqu’à 2 000 produits. Supprime les lignes et colonnes inutilisées.",
+  "excel-size": "Prépare un fichier .xlsx ou .numbers de 2 Mo maximum et jusqu’à 2 000 produits. Supprime les lignes et colonnes inutilisées.",
   "excel-error": "L’import Excel n’a pas pu être enregistré. Réessaie dans quelques instants.",
 };
 
@@ -80,7 +83,7 @@ export default async function Page({ searchParams }) {
   if (!access.ok) redirect(access.status === 401 ? "/login?next=/consultant/stock-equipe" : "/");
   const userId = access.user.id;
   const db = createAdminSupabase();
-  const [{ result, section, line, added, changed, unchanged }, own, shared, requests] = await Promise.all([
+  const [{ result, section, line, skipped, added, changed, unchanged }, own, shared, requests] = await Promise.all([
     searchParams,
     loadRows(() => db.from("consultant_stock_items").select("id,product_name,reference,quantity,shared,revision")
       .eq("owner_id", userId).order("product_name").order("id")),
@@ -138,6 +141,7 @@ export default async function Page({ searchParams }) {
   const hasCounts = [added, changed, unchanged].every(value => typeof value === "string" && /^\d{1,4}$/.test(value));
   const notice = id => id === section && Object.hasOwn(messages, result) ? <p className={styles.notice} role="status">
     {messages[result]}
+    {result === "excel-skipped" && /^\d{1,4}$/.test(skipped) && <> Lignes ignorées : {skipped}.</>}
     {result === "excel-saved" && hasCounts && <> {added} ajoutées, {changed} mises à jour, {unchanged} inchangées.</>}
     {typeof result === "string" && result.startsWith("excel-") && result !== "excel-saved" && hasLine && <> Ligne {line} du fichier.</>}
   </p> : null;
@@ -154,7 +158,7 @@ export default async function Page({ searchParams }) {
     <section id="mon-stock" className={styles.panel}>
       <h2>Mon stock</h2>
       {notice("mon-stock")}
-      <p>Pour importer ton stock, remplis une ligne par produit dans le modèle. Seules les colonnes Produit et Quantité sont obligatoires.</p>
+      <p>Pour importer ton stock, remplis une ligne par produit dans le modèle. Seules les colonnes Référence et Quantité sont obligatoires.</p>
       <div className={styles.orderActions}>
         <a className={styles.crmAction} href="/consultant/stock-equipe/excel?export=template" download>Télécharger le modèle Excel vierge</a>
       </div>
@@ -163,11 +167,9 @@ export default async function Page({ searchParams }) {
         <div className={styles.orderActions}>
           <a href="/consultant/stock-equipe/excel?export=mine" download>Exporter mon stock</a>
         </div>
-        <p>L’import met à jour la quantité pour une même référence ou, sans référence, pour un même nom. Une cellule Partagé vide conserve le partage existant et garde les nouveaux produits privés.</p>
-        <form className={styles.form} action="/consultant/stock-equipe/excel" method="post" encType="multipart/form-data">
-          <label>Fichier Excel (.xlsx)<input type="file" name="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required /></label>
-          <div className={styles.orderActions}><button type="submit">Importer le fichier Excel</button></div>
-        </form>
+        <p>Dans le premier tableau, indique uniquement la référence et la quantité. Utilise le format Texte pour conserver les zéros en début de référence. Le nom vient du catalogue. La quantité remplace celle en stock. Le partage reste inchangé et les nouveaux produits sont privés.</p>
+        <p>Les lignes en erreur sont signalées sans bloquer les autres. Pour une référence répétée, seule la première ligne valide est retenue.</p>
+        <StockImport />
       </div>
       <form className={styles.form} action={addStockItem}>
         <input type="hidden" name="id" value={randomUUID()} />
@@ -201,3 +203,4 @@ export default async function Page({ searchParams }) {
     </section>
   </main>;
 }
+
