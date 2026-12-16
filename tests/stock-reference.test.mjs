@@ -18,11 +18,14 @@ test("ignore legacy name and sharing fields", async () => {
   ])), [{ source_row: 2, reference: "ABC", quantity: 3 }]);
 });
 
-test("reject missing codes, fractional quantities and duplicates", async () => {
+test("keep row numbers for invalid cells and duplicates, reject invalid files", async () => {
   await assert.rejects(parse(["Produit", "Quantité"], ["Savon", 2]), { code: "excel-headers" });
-  await assert.rejects(parse(headers, ["", 2]), { code: "excel-row", line: 2 });
-  await assert.rejects(parse(headers, ["A", 1.5]), { code: "excel-row" });
-  await assert.rejects(parse(headers, ["A", 1], [" a ", 2]), { code: "excel-duplicate", line: 3 });
+  assert.deepEqual(await parse(headers, ["", 2], ["A", 1.5], ["008", 1], ["008", 2]), [
+    { source_row: 2, reference: null, quantity: 2 },
+    { source_row: 3, reference: "A", quantity: null },
+    { source_row: 4, reference: "008", quantity: 1 },
+    { source_row: 5, reference: "008", quantity: 2 },
+  ]);
   await assert.rejects(readStockExcel(stockExcel("template"), true), { code: "excel-file" });
 });
 

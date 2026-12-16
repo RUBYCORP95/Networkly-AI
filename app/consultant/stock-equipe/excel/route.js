@@ -92,6 +92,12 @@ export async function POST(request) {
     entries,
   });
   if (error) return finish(request, importErrors[error.message] || "excel-error", { line: error.details });
+  if (request.headers.get("accept") === "application/json") {
+    return NextResponse.json({ skipped: [], ...data }, { headers: noStore });
+  }
+  if (data.skipped?.length) {
+    return finish(request, "excel-skipped", { line: data.skipped[0].line, skipped: data.skipped.length });
+  }
   return finish(request, "excel-saved", { added: data.added, changed: data.changed, unchanged: data.unchanged });
 }
 

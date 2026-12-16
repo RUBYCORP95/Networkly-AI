@@ -4,6 +4,7 @@ import stockPhotos from "./stock-photos.json";
 import SharedCatalogue from "./SharedCatalogue";
 import { catalogueContact } from "../../../lib/public-catalogue/model.mjs";
 import { stockLocation } from "./location.mjs";
+import StockImport from "./StockImport";
 import StockEditor from "./StockEditor";
 import stock from "./stock.module.css";
 import Link from "next/link";
@@ -27,6 +28,7 @@ const messages = {
   invalid: "Vérifie les informations saisies.",
   conflict: "Les informations ont changé. Vérifie les données affichées et réessaie.",
   error: "La modification n’a pas pu être enregistrée.",
+  "excel-skipped": "Les lignes valides ont été traitées. Première erreur ci-dessous.",
   "excel-saved": "Import terminé.",
   "excel-file": "Utilise un fichier Excel (.xlsx) ou Numbers (.numbers) non protégé. Si besoin, exporte le fichier Numbers en Excel.",
   "excel-empty": "Aucune ligne de produit à importer.",
@@ -81,7 +83,7 @@ export default async function Page({ searchParams }) {
   if (!access.ok) redirect(access.status === 401 ? "/login?next=/consultant/stock-equipe" : "/");
   const userId = access.user.id;
   const db = createAdminSupabase();
-  const [{ result, section, line, added, changed, unchanged }, own, shared, requests] = await Promise.all([
+  const [{ result, section, line, skipped, added, changed, unchanged }, own, shared, requests] = await Promise.all([
     searchParams,
     loadRows(() => db.from("consultant_stock_items").select("id,product_name,reference,quantity,shared,revision")
       .eq("owner_id", userId).order("product_name").order("id")),
@@ -139,6 +141,7 @@ export default async function Page({ searchParams }) {
   const hasCounts = [added, changed, unchanged].every(value => typeof value === "string" && /^\d{1,4}$/.test(value));
   const notice = id => id === section && Object.hasOwn(messages, result) ? <p className={styles.notice} role="status">
     {messages[result]}
+    {result === "excel-skipped" && /^\d{1,4}$/.test(skipped) && <> Lignes ignorées : {skipped}.</>}
     {result === "excel-saved" && hasCounts && <> {added} ajoutées, {changed} mises à jour, {unchanged} inchangées.</>}
     {typeof result === "string" && result.startsWith("excel-") && result !== "excel-saved" && hasLine && <> Ligne {line} du fichier.</>}
   </p> : null;
@@ -165,10 +168,8 @@ export default async function Page({ searchParams }) {
           <a href="/consultant/stock-equipe/excel?export=mine" download>Exporter mon stock</a>
         </div>
         <p>Dans le premier tableau, indique uniquement la référence et la quantité. Utilise le format Texte pour conserver les zéros en début de référence. Le nom vient du catalogue. La quantité remplace celle en stock. Le partage reste inchangé et les nouveaux produits sont privés.</p>
-        <form className={styles.form} action="/consultant/stock-equipe/excel" method="post" encType="multipart/form-data">
-          <label>Fichier Excel ou Numbers (.xlsx, .numbers)<input type="file" name="file" accept=".numbers,application/vnd.apple.numbers,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required /></label>
-          <div className={styles.orderActions}><button type="submit">Importer le fichier</button></div>
-        </form>
+        <p>Les lignes en erreur sont signalées sans bloquer les autres. Pour une référence répétée, seule la première ligne valide est retenue.</p>
+        <StockImport />
       </div>
       <form className={styles.form} action={addStockItem}>
         <input type="hidden" name="id" value={randomUUID()} />
