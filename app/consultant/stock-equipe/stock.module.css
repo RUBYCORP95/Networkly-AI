@@ -1,0 +1,22 @@
+.importBox { margin: 16px 0; padding: 16px; border: 1px solid #c7b5ee; border-radius: 12px; background: #f5f1ff; }
+.importBox h3 { margin: 0; }
+.importBox label { min-width: 0; }
+.importBox input { box-sizing: border-box; }
+.importBox button, .bar button { min-height: 44px; font-weight: 700; }
+.bar { position: sticky; top: 0; z-index: 2; background: white; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 0; }
+.row { display: grid; grid-template-columns: minmax(0, 1fr) 100px 84px; gap: 10px; align-items: center; padding: 10px; border-bottom: 1px solid #ded6f2; font-size: 14px; overflow-wrap: anywhere; }
+.row:nth-child(even) { background: #f8f6ff; }
+.row > strong { font-size: 13px; }
+.row > strong:last-child { text-align: center; }
+.row small { display: block; margin-top: 3px; }
+.row small[role=alert] { color: #a20d34; font-weight: bold; }
+.row input[type=number] { width: 100%; box-sizing: border-box; padding: 8px 4px; border: 1px solid #baa9db; border-radius: 6px; color: inherit; }
+.row input[type=checkbox] { justify-self: center; width: 20px; height: 20px; accent-color: #6236b8; }
+.shared { list-style: none; padding: 0; }
+.shared li { border-top: 1px solid #ded6f2; padding: 12px 0; overflow-wrap: anywhere; }
+.shared p { margin: 4px 0; }
+.shared summary { cursor: pointer; color: #6236b8; }
+@media (max-width: 520px) {
+  .row { grid-template-columns: minmax(0, 1fr) 70px 58px; gap: 5px; padding: 10px 2px; }
+  .row > strong { font-size: 12px; }
+}

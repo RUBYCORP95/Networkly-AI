@@ -1,11 +1,13 @@
 import { randomUUID } from "node:crypto";
+import StockEditor from "./StockEditor";
+import stock from "./stock.module.css";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requireConsultant } from "../../../lib/auth/consultant";
 import { createAdminSupabase } from "../../../lib/supabase/admin";
 import { createServerSupabase } from "../../../lib/supabase/server";
 import styles from "../consultant.module.css";
-import { addStockItem, requestStockItem, resolveStockRequest, updateStockItem } from "./actions";
+import { addStockItem, requestStockItem, resolveStockRequest } from "./actions";
 import { loadRows } from "./queries.mjs";
 
 export const metadata = { title: "Stock d’équipe · TESAMI" };
@@ -77,8 +79,8 @@ export default async function Page({ searchParams }) {
     searchParams,
     loadRows(() => db.from("consultant_stock_items").select("id,product_name,reference,quantity,shared,revision")
       .eq("owner_id", userId).order("product_name").order("id")),
-    loadRows(() => db.from("consultant_team_stock").select("id,product_name,reference,quantity,owner_name")
-      .neq("owner_id", userId).order("product_name").order("id")),
+    loadRows(() => db.from("consultant_team_stock").select("id,product_name,reference,quantity,owner_id,owner_name")
+      .order("product_name").order("id")),
     loadRows(() => db.from("consultant_stock_requests")
       .select("id,owner_id,requester_id,quantity,message,response,status,consultant_stock_items(product_name)")
       .or("requester_id.eq." + userId + ",owner_id.eq." + userId)
@@ -113,8 +115,8 @@ export default async function Page({ searchParams }) {
       <div className={styles.orderActions}>
         <a className={styles.crmAction} href="/consultant/stock-equipe/excel?export=template" download>Télécharger le modèle Excel vierge</a>
       </div>
-      <details>
-        <summary>Import et export Excel</summary>
+      <div className={stock.importBox}>
+        <h3>Importer mon stock</h3>
         <div className={styles.orderActions}>
           <a href="/consultant/stock-equipe/excel?export=mine" download>Exporter mon stock</a>
         </div>
@@ -123,7 +125,7 @@ export default async function Page({ searchParams }) {
           <label>Fichier Excel (.xlsx)<input type="file" name="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required /></label>
           <div className={styles.orderActions}><button type="submit">Importer le fichier Excel</button></div>
         </form>
-      </details>
+      </div>
       <form className={styles.form} action={addStockItem}>
         <input type="hidden" name="id" value={randomUUID()} />
         <label>Produit<input name="product_name" maxLength={120} required /></label>
@@ -131,27 +133,20 @@ export default async function Page({ searchParams }) {
         <StockFields />
         <div className={styles.orderActions}><button type="submit">Ajouter au stock</button></div>
       </form>
-      {own ? <ul className={styles.trips}>{own.map(item => <li key={item.id}>
-        <strong>{item.product_name}</strong>{item.reference && <p>Référence {item.reference}</p>}
-        <form key={item.revision} className={styles.form} action={updateStockItem}>
-          <input type="hidden" name="id" value={item.id} />
-          <input type="hidden" name="revision" value={item.revision} />
-          <StockFields item={item} />
-          <div className={styles.orderActions}><button type="submit">Enregistrer la disponibilité</button></div>
-        </form>
-      </li>)}</ul> : <p role="alert">Ton stock est temporairement indisponible.</p>}
+      {own ? <StockEditor items={own} /> : <p role="alert">Ton stock est temporairement indisponible.</p>}
     </section>
 
     <section id="stock-equipe" className={styles.panel}>
       <h2>Stock partagé</h2>
+      <p>Seuls les produits partagés avec une quantité supérieure à zéro apparaissent ici.</p>
       {notice("stock-equipe")}
       <div className={styles.orderActions}>
         <a href="/consultant/stock-equipe/excel?export=team" download>Exporter le stock total (Excel)</a>
       </div>
-      {shared ? shared.length ? <ul className={styles.trips}>{shared.map(item => <li key={item.id}>
+      {shared ? shared.length ? <ul className={stock.shared}>{shared.map(item => <li key={item.id}>
         <strong>{item.product_name}</strong>
-        <p>{item.reference && "Réf. " + item.reference + " · "}{item.owner_name} · {item.quantity} disponible{item.quantity > 1 ? "s" : ""}</p>
-        <details>
+        <p>{item.reference && "Réf. " + item.reference + " · "}{item.owner_id === userId ? <strong>Mon stock</strong> : item.owner_name} · {item.quantity} disponible{item.quantity > 1 ? "s" : ""}</p>
+        {item.owner_id !== userId && <details>
           <summary>Demander ce produit</summary>
           <form className={styles.form} action={requestStockItem}>
             <input type="hidden" name="id" value={item.id} />
@@ -159,7 +154,7 @@ export default async function Page({ searchParams }) {
             <label>Message au consultant (facultatif)<textarea name="message" maxLength={500} rows={2} /></label>
             <button type="submit">Envoyer la demande</button>
           </form>
-        </details>
+        </details>}
       </li>)}</ul> : <p>Aucun produit n’est partagé pour le moment.</p> : <p role="alert">Le stock partagé est temporairement indisponible.</p>}
     </section>
 
