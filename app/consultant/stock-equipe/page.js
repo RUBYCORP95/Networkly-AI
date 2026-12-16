@@ -55,15 +55,16 @@ function RequestCard({ item, received, consultantName }) {
     <p>{received ? "Reçue de " : "Envoyée à "}{consultantName} · {item.quantity} unité{item.quantity > 1 ? "s" : ""} · {requestStates[item.status]}</p>
     {item.message && <p>{item.message}</p>}
     {item.response && <p>{item.response}</p>}
-    {item.status === "pending" && <form className={styles.form} action={resolveStockRequest}>
+    {item.status === "pending" && <form className={styles.form}
+      action={resolveStockRequest.bind(null, received ? "accepted" : "cancelled")}>
       <input type="hidden" name="id" value={item.id} />
       {received ? <>
         <label>Réponse (facultative)<textarea name="response" maxLength={500} rows={2} /></label>
         <div className={styles.orderActions}>
-          <button type="submit" name="decision" value="accepted">Accepter</button>
-          <button type="submit" name="decision" value="declined">Refuser</button>
+          <button type="submit">Accepter</button>
+          <button type="submit" formAction={resolveStockRequest.bind(null, "declined")}>Refuser</button>
         </div>
-      </> : <button type="submit" name="decision" value="cancelled">Annuler la demande</button>}
+      </> : <button type="submit">Annuler la demande</button>}
     </form>}
   </li>;
 }
@@ -147,7 +148,7 @@ export default async function Page({ searchParams }) {
       {requests ? requests.length ? <ul className={styles.trips}>{requests.map(item => {
         const received = item.owner_id === userId;
         const otherId = received ? item.requester_id : item.owner_id;
-        return <RequestCard key={item.id} item={item} received={received} consultantName={names.get(otherId) || "un consultant TESAMI"} />;
+        return <RequestCard key={item.id} item={item} received={received} consultantName={names.get(otherId) || "Consultant TESAMI"} />;
       })}</ul> : <p>Aucune demande pour le moment.</p> : <p role="alert">Les demandes sont temporairement indisponibles.</p>}
     </section>
   </main>;

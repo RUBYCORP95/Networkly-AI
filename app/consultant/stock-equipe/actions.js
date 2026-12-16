@@ -79,10 +79,9 @@ export async function requestStockItem(form) {
   finish(result, result === "requested" ? "demandes" : "stock-equipe");
 }
 
-export async function resolveStockRequest(form) {
+export async function resolveStockRequest(status, form) {
   const { db, userId } = await consultantStock();
   const id = form.get("id");
-  const status = form.get("decision");
   const response = status === "cancelled" ? "" : field(form, "response", 500);
   if (typeof id !== "string" || !hostUuid.test(id) ||
       !["accepted", "declined", "cancelled"].includes(status) || response === null) {
