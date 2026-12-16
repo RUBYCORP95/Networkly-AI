@@ -110,8 +110,8 @@ export default async function Page({ searchParams }) {
       contacts.set(profile.owner_id, { ...stockLocation(profile.address), professionalName: profile.name?.trim(), email, phone });
     }
   }
-  const catalogue = shared?.length ? await loadRows(() => db.from("public_catalogue_products")
-    .select("reference,title,category,photo_url").eq("visible", true).eq("verified", true).order("id")) : [];
+  const catalogue = shared?.length ? await loadRows(() => db.from("stock_import_products")
+    .select("reference,title,category,photo_url").order("id")) : [];
   const key = value => value?.trim().toUpperCase();
   const byReference = new Map();
   const byName = new Map();
