@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Boxes, Briefcase, ChartNoAxesCombined, CalendarDays, CreditCard, FileText, Gift, GraduationCap, MapPin, Sparkles, Tag, Truck, Users } from "lucide-react";
+import { ShoppingBag, Boxes, Briefcase, ChartNoAxesCombined, CalendarDays, CreditCard, FileText, Gift, GraduationCap, MapPin, Sparkles, Tag, Truck, Users } from "lucide-react";
 import { createServerSupabase } from "../../lib/supabase/server";
 import styles from "./consultant.module.css";
 
@@ -21,6 +21,7 @@ const sections = [
     ["/consultant/hotes", "Hôte / Hôtesse", "Gère les réunions et mallettes, les commandes et les cadeaux.", Users],
   ] },
   { title: "Équipe", links: [
+    ["/consultant/kits-chogan", "Kits Chogan", "Trouve un kit d’occasion ou publie ton annonce.", ShoppingBag],
     ["/consultant/stock-equipe", "Stock d’équipe", "Renseigne ton stock et demande un produit à un autre consultant.", Boxes],
   ] },
   { title: "Prospection", links: [
@@ -67,3 +68,4 @@ export default async function ConsultantPage() {
     </main>
   );
 }
+
