@@ -53,7 +53,7 @@ export default function SharedCatalogue({ products }) {
           <span>{item.owner_name}{item.department && " · " + item.department}</span>
         </summary>
         <div className={stock.info}>
-          <strong>{item.mine ? "Mon stock" : item.owner_name}</strong>
+          <strong>{item.owner_name}{item.mine && " · Mon stock"}</strong>
           <p>{item.city ? item.city + " (" + item.department + ")" : item.department ? "Département " + item.department : "Ville non renseignée"}</p>
           {item.phone && <p><a href={"tel:" + item.phone}>{item.phone}</a></p>}
           {item.email && <p><a href={"mailto:" + item.email}>{item.email}</a></p>}
