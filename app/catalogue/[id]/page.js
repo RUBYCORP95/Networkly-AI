@@ -14,7 +14,7 @@ export const metadata = {
   referrer: "no-referrer",
 };
 
-const productFields = "id,reference,category,title,format,description,notes,photo_url,photo_alt,unit_cents,available";
+const productFields = "id,reference,category,title,format,description,notes,photo_url,photo_alt,unit_cents,available:stock_available";
 
 function previewProduct({ draft_photo_path, source_note, visible, verified, ...product }) {
   if (visible && verified) return { ...product, preview_label: "Publiée" };

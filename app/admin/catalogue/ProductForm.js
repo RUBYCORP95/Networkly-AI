@@ -95,7 +95,7 @@ export default function ProductForm({ product, returnParams }) {
     <label>URL HTTPS du visuel final<input name="photo_url" type="url" value={fields.photo_url} onChange={update} maxLength={1000} /></label>
     <label>Texte alternatif de l’image<input name="photo_alt" defaultValue={product?.photo_alt} maxLength={200} /></label>
     <label>Sources et droits d’utilisation (interne)<textarea name="source_note" value={fields.source_note} onChange={update} maxLength={1000} /></label>
-    <label className={reviewStyles.check}><input type="checkbox" name="available" defaultChecked={product?.available} /> Disponible à la commande</label>
+    <label className={reviewStyles.check}><input type="checkbox" name="available" defaultChecked={product?.available} /> Autoriser la vente</label>
     <label className={reviewStyles.check}><input type="checkbox" name="verified" /> J’ai vérifié la référence, le prix, le visuel et ses droits d’utilisation, ainsi que les informations publiées.</label>
     {errors.length > 0 && <div role="alert">
       <strong>La fiche n’a pas été enregistrée.</strong>
