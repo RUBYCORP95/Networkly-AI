@@ -25,3 +25,18 @@ test("reject missing codes, fractional quantities and duplicates", async () => {
   await assert.rejects(parse(headers, ["A", 1], [" a ", 2]), { code: "excel-duplicate", line: 3 });
   await assert.rejects(readStockExcel(stockExcel("template"), true), { code: "excel-file" });
 });
+
+import { resolveStockOwners } from "../app/consultant/stock-equipe/queries.mjs";
+
+test("team export resolves each owner's name without changing totals", async () => {
+  const db = { from: () => ({ select: () => ({ in: (_, ids) => {
+    assert.deepEqual(ids, ["b", "c"]);
+    return { data: [{ owner_id: "c", name: "private@example.org" }, { owner_id: "b", name: " Léa " }] };
+  } }) }) };
+  const rows = await resolveStockOwners(db, ["Alice", "Consultant TESAMI", null].map((owner_name, i) => ({
+    owner_id: "abc"[i], owner_name, reference: "008", product_name: "Savon", quantity: i + 1,
+  })));
+  const file = Buffer.from(stockExcel("team", rows));
+  assert.deepEqual((await readSheet(file, 1))[1], ["Savon", "008", 6, 3, "Alice, Léa, Nom non renseigné"]);
+  assert.deepEqual((await readSheet(file, 2)).slice(1).map(row => row[3]), ["Alice", "Léa", "Nom non renseigné"]);
+});

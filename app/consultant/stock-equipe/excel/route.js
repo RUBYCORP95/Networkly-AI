@@ -3,7 +3,7 @@ import { requireConsultant } from "../../../../lib/auth/consultant";
 import { maxStockExcelBytes, readStockExcel, StockExcelError, stockExcel } from "../../../../lib/consultant/stock-excel.mjs";
 import { createAdminSupabase } from "../../../../lib/supabase/admin";
 import { createServerSupabase } from "../../../../lib/supabase/server";
-import { loadRows } from "../queries.mjs";
+import { loadRows, resolveStockOwners } from "../queries.mjs";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -52,6 +52,7 @@ export async function GET(request) {
         .eq("owner_id", access.user.id).order("product_name").order("id"))
       : await loadRows(() => db.from("consultant_team_stock").select("product_name,reference,quantity,owner_id,owner_name")
         .order("product_name").order("id"));
+    if (kind === "team" && rows) rows = await resolveStockOwners(db, rows);
     if (!rows) return NextResponse.json({ error: "L’export est temporairement indisponible." }, { status: 503, headers: noStore });
   }
   return new Response(stockExcel(kind, rows), { headers: {
