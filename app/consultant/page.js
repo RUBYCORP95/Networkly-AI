@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Briefcase, ChartNoAxesCombined, CalendarDays, CreditCard, FileText, Gift, GraduationCap, MapPin, Sparkles, Tag, Truck, Users } from "lucide-react";
+import { Boxes, Briefcase, ChartNoAxesCombined, CalendarDays, CreditCard, FileText, Gift, GraduationCap, MapPin, Sparkles, Tag, Truck, Users } from "lucide-react";
 import { createServerSupabase } from "../../lib/supabase/server";
 import styles from "./consultant.module.css";
 
@@ -19,6 +19,9 @@ const sections = [
   ] },
   { title: "Hôte / Hôtesse", links: [
     ["/consultant/hotes", "Hôte / Hôtesse", "Gère les réunions et mallettes, les commandes et les cadeaux.", Users],
+  ] },
+  { title: "Équipe", links: [
+    ["/consultant/stock-equipe", "Stock d’équipe", "Renseigne ton stock et demande un produit à un autre consultant.", Boxes],
   ] },
   { title: "Prospection", links: [
     ["/consultant/recrutement", "Recrutement intelligent", "Crée et suis des simulations personnalisées pour tes prospects.", Sparkles],
