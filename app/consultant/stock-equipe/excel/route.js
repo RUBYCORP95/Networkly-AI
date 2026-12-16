@@ -44,17 +44,20 @@ export async function GET(request) {
   const kind = request.nextUrl.searchParams.get("export");
   if (!Object.hasOwn(files, kind)) return redirectTo(request, path);
 
-  let rows = [];
-  if (kind !== "template") {
-    const db = createAdminSupabase();
+  const db = createAdminSupabase();
+  let rows;
+  if (kind === "template") {
+    rows = await loadRows(() => db.from("public_catalogue_products").select("reference,title,format")
+      .eq("visible", true).eq("verified", true).order("reference").order("id"));
+  } else {
     rows = kind === "mine"
       ? await loadRows(() => db.from("consultant_stock_items").select("product_name,reference,quantity,shared")
         .eq("owner_id", access.user.id).order("product_name").order("id"))
       : await loadRows(() => db.from("consultant_team_stock").select("product_name,reference,quantity,owner_id,owner_name")
         .order("product_name").order("id"));
     if (kind === "team" && rows) rows = await resolveStockOwners(db, rows);
-    if (!rows) return NextResponse.json({ error: "L’export est temporairement indisponible." }, { status: 503, headers: noStore });
   }
+  if (!rows) return NextResponse.json({ error: "L’export est temporairement indisponible." }, { status: 503, headers: noStore });
   return new Response(stockExcel(kind, rows), { headers: {
     ...noStore,
     "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

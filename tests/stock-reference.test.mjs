@@ -43,3 +43,14 @@ test("team export resolves each owner's name without changing totals", async () 
   assert.deepEqual((await readSheet(file, 1))[1], ["Savon", "008", 6, 3, "Alice, Léa, Nom non renseigné"]);
   assert.deepEqual((await readSheet(file, 2)).slice(1).map(row => row[3]), ["Alice", "Léa", "Nom non renseigné"]);
 });
+
+test("template distinguishes formats without importing catalogue rows", async () => {
+  const file = Buffer.from(stockExcel("template", [
+    { reference: "001A", title: "Olfazeta n°001", format: "70 ml" },
+    { reference: "301A", title: "Olfazeta n°001", format: "30 ml" },
+  ]));
+  assert.deepEqual((await readSheet(file, 3)).slice(1), [
+    ["001A", "Olfazeta n°001", "70 ml"], ["301A", "Olfazeta n°001", "30 ml"],
+  ]);
+  await assert.rejects(readStockExcel(file), { code: "excel-empty" });
+});
