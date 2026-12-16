@@ -1,6 +1,5 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireActiveUser } from "../../../lib/auth/active-user";
 import { hostUuid } from "../../../lib/crm/hosts.mjs";
@@ -9,7 +8,7 @@ import { parseCents } from "../../../lib/crm/money.mjs";
 import { categories } from "../../../lib/public-catalogue/model.mjs";
 import { createAdminSupabase } from "../../../lib/supabase/admin";
 import { createServerSupabase } from "../../../lib/supabase/server";
-import { catalogueAdminUrl, imageUrl, isProductId, publicationRequirements, readCatalogueStock } from "./review.mjs";
+import { imageUrl, isProductId, publicationRequirements } from "./review.mjs";
 
 async function admin() {
   const access = await requireActiveUser(await createServerSupabase());
@@ -62,24 +61,6 @@ export async function saveProduct(form) {
   if (result.error?.code === "23505") return { errors: ["Cette référence est déjà utilisée."] };
   if (result.error || !result.data) return { errors: ["Enregistrement impossible. Réessaie dans un instant."] };
   return { id: result.data.id, result: product.visible ? "published" : "draft" };
-}
-
-export async function saveCatalogueStock(id, previousQuantity, params, form) {
-  const db = await admin();
-  if (!isProductId(id)) redirect("/admin/catalogue");
-
-  const quantity = readCatalogueStock(form.get("stock_quantity"));
-  const stockUrl = result => catalogueAdminUrl({ ...params, product: id, result }) + "#stock-commun";
-  if (quantity === undefined) redirect(stockUrl("stock-invalid"));
-
-  const change = db.from("public_catalogue_products").update({ stock_quantity: quantity }).eq("id", id);
-  const current = previousQuantity === null
-    ? change.is("stock_quantity", null)
-    : change.eq("stock_quantity", previousQuantity);
-  const { error, data } = await current.select("id").maybeSingle();
-  if (error) redirect(stockUrl("stock-error"));
-  revalidatePath("/admin/catalogue");
-  redirect(stockUrl(data ? "stock-saved" : "stock-conflict"));
 }
 
 export async function savePromo(form) {

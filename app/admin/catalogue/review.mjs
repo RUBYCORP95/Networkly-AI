@@ -5,15 +5,6 @@ export function isProductId(value) {
   return typeof value === "string" && /^[1-9][0-9]{0,17}$/.test(value);
 }
 
-export const maxCatalogueStock = 2147483647;
-
-export function readCatalogueStock(value) {
-  if (value === "") return null;
-  if (typeof value !== "string" || !/^[0-9]{1,10}$/.test(value)) return undefined;
-  const quantity = Number(value);
-  return quantity <= maxCatalogueStock ? quantity : undefined;
-}
-
 export function publicationRequirements(product) {
   const missing = [];
   const photo = imageUrl(product.photo_url)?.href;
