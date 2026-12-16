@@ -29,3 +29,7 @@
   .row { grid-template-columns: minmax(0, 1fr) 70px 58px; gap: 5px; padding: 10px 2px; }
   .row > strong { font-size: 12px; }
 }
+
+.owner { display: block; padding-right: 18px; }
+.shared summary > span:last-child { position: relative; }
+.shared summary > span:last-child::after { position: absolute; top: 0; right: 0; }
