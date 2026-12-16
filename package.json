@@ -20,6 +20,8 @@
     "qrcode": "1.5.4",
     "react": "19.1.0",
     "react-dom": "19.1.0",
+    "read-excel-file": "9.3.28",
+    "saxen": "12.1.0",
     "unpdf": "1.9.1"
   }
 }

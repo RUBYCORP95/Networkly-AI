@@ -6,6 +6,7 @@ import { createAdminSupabase } from "../../../lib/supabase/admin";
 import { createServerSupabase } from "../../../lib/supabase/server";
 import styles from "../consultant.module.css";
 import { addStockItem, requestStockItem, resolveStockRequest, updateStockItem } from "./actions";
+import { loadRows } from "./queries.mjs";
 
 export const metadata = { title: "Stock d’équipe · TESAMI" };
 export const dynamic = "force-dynamic";
@@ -19,6 +20,15 @@ const messages = {
   invalid: "Vérifie les informations saisies.",
   conflict: "Les informations ont changé. Vérifie les données affichées et réessaie.",
   error: "La modification n’a pas pu être enregistrée.",
+  "excel-saved": "Import Excel terminé.",
+  "excel-file": "Ouvre le fichier dans Excel et enregistre-le au format .xlsx avant de réessayer.",
+  "excel-empty": "Aucune ligne de produit à importer.",
+  "excel-headers": "Le fichier doit avoir les colonnes Produit et Quantité dans la première ligne renseignée. Tu peux utiliser le modèle Excel.",
+  "excel-row": "Vérifie le nom du produit, la référence, la quantité entière et la valeur Oui ou Non dans Partagé.",
+  "excel-duplicate": "Cette référence ou ce nom de produit apparaît plusieurs fois dans le fichier.",
+  "excel-ambiguous": "Plusieurs produits de ton stock correspondent à cette ligne. Rends leur référence unique avant de réessayer.",
+  "excel-size": "Prépare un fichier .xlsx de 2 Mo maximum et jusqu’à 2 000 produits. Supprime les lignes et colonnes inutilisées.",
+  "excel-error": "L’import Excel n’a pas pu être enregistré. Réessaie dans quelques instants.",
 };
 
 const requestStates = {
@@ -27,17 +37,6 @@ const requestStates = {
   declined: "Refusée",
   cancelled: "Annulée",
 };
-
-async function loadRows(query) {
-  const rows = [];
-  const limit = 500;
-  for (let offset = 0; ; offset += limit) {
-    const { data, error } = await query().range(offset, offset + limit - 1);
-    if (error) return null;
-    rows.push(...data);
-    if (data.length < limit) return rows;
-  }
-}
 
 function StockFields({ item }) {
   return <>
@@ -74,7 +73,7 @@ export default async function Page({ searchParams }) {
   if (!access.ok) redirect(access.status === 401 ? "/login?next=/consultant/stock-equipe" : "/");
   const userId = access.user.id;
   const db = createAdminSupabase();
-  const [{ result, section }, own, shared, requests] = await Promise.all([
+  const [{ result, section, line, added, changed, unchanged }, own, shared, requests] = await Promise.all([
     searchParams,
     loadRows(() => db.from("consultant_stock_items").select("id,product_name,reference,quantity,shared,revision")
       .eq("owner_id", userId).order("product_name").order("id")),
@@ -90,8 +89,13 @@ export default async function Page({ searchParams }) {
     ? await db.from("lead_team_memberships").select("user_id,applicant_name").in("user_id", consultantIds)
     : { data: [] };
   const names = new Map((otherConsultants.data ?? []).map(item => [item.user_id, item.applicant_name]));
-  const notice = id => id === section && Object.hasOwn(messages, result)
-    ? <p className={styles.notice} role="status">{messages[result]}</p> : null;
+  const hasLine = typeof line === "string" && /^[1-9]\d{0,3}$/.test(line);
+  const hasCounts = [added, changed, unchanged].every(value => typeof value === "string" && /^\d{1,4}$/.test(value));
+  const notice = id => id === section && Object.hasOwn(messages, result) ? <p className={styles.notice} role="status">
+    {messages[result]}
+    {result === "excel-saved" && hasCounts && <> {added} ajoutées, {changed} mises à jour, {unchanged} inchangées.</>}
+    {typeof result === "string" && result.startsWith("excel-") && result !== "excel-saved" && hasLine && <> Ligne {line} du fichier.</>}
+  </p> : null;
 
   return <main className={styles.page}>
     <Link href="/consultant">← Espace Consultant</Link>
@@ -105,7 +109,7 @@ export default async function Page({ searchParams }) {
     <section id="mon-stock" className={styles.panel}>
       <h2>Mon stock</h2>
       {notice("mon-stock")}
-      <p>Ajoute tes produits et mets à jour les quantités à la main. Le partage se choisit produit par produit.</p>
+      <p>Ajoute tes produits à la main ou importe ton stock depuis Excel.</p>
       <form className={styles.form} action={addStockItem}>
         <input type="hidden" name="id" value={randomUUID()} />
         <label>Produit<input name="product_name" maxLength={120} required /></label>
@@ -113,6 +117,18 @@ export default async function Page({ searchParams }) {
         <StockFields />
         <div className={styles.orderActions}><button type="submit">Ajouter au stock</button></div>
       </form>
+      <details>
+        <summary>Import et export Excel</summary>
+        <div className={styles.orderActions}>
+          <a href="/consultant/stock-equipe/excel?export=template" download>Télécharger le modèle Excel</a>
+          <a href="/consultant/stock-equipe/excel?export=mine" download>Exporter mon stock</a>
+        </div>
+        <p>Renseigne le produit et la quantité. L’import remplace la quantité pour une même référence ou, sans référence, pour un même nom. Dans la colonne Partagé, indique Oui ou Non. Une cellule vide conserve le partage existant et garde les nouveaux produits privés.</p>
+        <form className={styles.form} action="/consultant/stock-equipe/excel" method="post" encType="multipart/form-data">
+          <label>Fichier Excel (.xlsx)<input type="file" name="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required /></label>
+          <div className={styles.orderActions}><button type="submit">Importer le fichier Excel</button></div>
+        </form>
+      </details>
       {own ? <ul className={styles.trips}>{own.map(item => <li key={item.id}>
         <strong>{item.product_name}</strong>{item.reference && <p>Référence {item.reference}</p>}
         <form key={item.revision} className={styles.form} action={updateStockItem}>
@@ -127,6 +143,9 @@ export default async function Page({ searchParams }) {
     <section id="stock-equipe" className={styles.panel}>
       <h2>Stock partagé</h2>
       {notice("stock-equipe")}
+      <div className={styles.orderActions}>
+        <a href="/consultant/stock-equipe/excel?export=team" download>Exporter le stock total (Excel)</a>
+      </div>
       {shared ? shared.length ? <ul className={styles.trips}>{shared.map(item => <li key={item.id}>
         <strong>{item.product_name}</strong>
         <p>{item.reference && "Réf. " + item.reference + " · "}{item.owner_name} · {item.quantity} disponible{item.quantity > 1 ? "s" : ""}</p>
