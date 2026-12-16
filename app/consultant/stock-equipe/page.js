@@ -27,14 +27,15 @@ const messages = {
   invalid: "Vérifie les informations saisies.",
   conflict: "Les informations ont changé. Vérifie les données affichées et réessaie.",
   error: "La modification n’a pas pu être enregistrée.",
-  "excel-saved": "Import Excel terminé.",
-  "excel-file": "Ouvre le fichier dans Excel et enregistre-le au format .xlsx avant de réessayer.",
+  "excel-saved": "Import terminé.",
+  "excel-file": "Utilise un fichier Excel (.xlsx) ou Numbers (.numbers) non protégé. Si besoin, exporte le fichier Numbers en Excel.",
   "excel-empty": "Aucune ligne de produit à importer.",
-  "excel-headers": "Le fichier doit avoir les colonnes Produit et Quantité dans la première ligne renseignée. Tu peux utiliser le modèle Excel.",
-  "excel-row": "Vérifie le nom du produit, la référence, la quantité entière et la valeur Oui ou Non dans Partagé.",
-  "excel-duplicate": "Cette référence ou ce nom de produit apparaît plusieurs fois dans le fichier.",
+  "excel-headers": "Le fichier doit avoir les colonnes Référence et Quantité dans la première ligne renseignée. Tu peux utiliser le modèle Excel.",
+  "excel-row": "Vérifie la référence et saisis une quantité entière entre 0 et 9 999 999.",
+  "excel-duplicate": "Cette référence apparaît plusieurs fois dans le fichier.",
+  "excel-catalogue": "Référence inconnue ou ambiguë dans le catalogue. Aucun changement enregistré.",
   "excel-ambiguous": "Plusieurs produits de ton stock correspondent à cette ligne. Rends leur référence unique avant de réessayer.",
-  "excel-size": "Prépare un fichier .xlsx de 2 Mo maximum et jusqu’à 2 000 produits. Supprime les lignes et colonnes inutilisées.",
+  "excel-size": "Prépare un fichier .xlsx ou .numbers de 2 Mo maximum et jusqu’à 2 000 produits. Supprime les lignes et colonnes inutilisées.",
   "excel-error": "L’import Excel n’a pas pu être enregistré. Réessaie dans quelques instants.",
 };
 
@@ -154,7 +155,7 @@ export default async function Page({ searchParams }) {
     <section id="mon-stock" className={styles.panel}>
       <h2>Mon stock</h2>
       {notice("mon-stock")}
-      <p>Pour importer ton stock, remplis une ligne par produit dans le modèle. Seules les colonnes Produit et Quantité sont obligatoires.</p>
+      <p>Pour importer ton stock, remplis une ligne par produit dans le modèle. Seules les colonnes Référence et Quantité sont obligatoires.</p>
       <div className={styles.orderActions}>
         <a className={styles.crmAction} href="/consultant/stock-equipe/excel?export=template" download>Télécharger le modèle Excel vierge</a>
       </div>
@@ -163,10 +164,10 @@ export default async function Page({ searchParams }) {
         <div className={styles.orderActions}>
           <a href="/consultant/stock-equipe/excel?export=mine" download>Exporter mon stock</a>
         </div>
-        <p>L’import met à jour la quantité pour une même référence ou, sans référence, pour un même nom. Une cellule Partagé vide conserve le partage existant et garde les nouveaux produits privés.</p>
+        <p>Dans le premier tableau, indique uniquement la référence et la quantité. Utilise le format Texte pour conserver les zéros en début de référence. Le nom vient du catalogue. La quantité remplace celle en stock. Le partage reste inchangé et les nouveaux produits sont privés.</p>
         <form className={styles.form} action="/consultant/stock-equipe/excel" method="post" encType="multipart/form-data">
-          <label>Fichier Excel (.xlsx)<input type="file" name="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required /></label>
-          <div className={styles.orderActions}><button type="submit">Importer le fichier Excel</button></div>
+          <label>Fichier Excel ou Numbers (.xlsx, .numbers)<input type="file" name="file" accept=".numbers,application/vnd.apple.numbers,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required /></label>
+          <div className={styles.orderActions}><button type="submit">Importer le fichier</button></div>
         </form>
       </div>
       <form className={styles.form} action={addStockItem}>
@@ -201,3 +202,4 @@ export default async function Page({ searchParams }) {
     </section>
   </main>;
 }
+

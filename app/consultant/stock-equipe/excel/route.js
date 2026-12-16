@@ -16,6 +16,7 @@ const files = {
   team: "stock-total-equipe-tesami.xlsx",
 };
 const importErrors = {
+  stock_import_catalogue: "excel-catalogue",
   stock_import_ambiguous: "excel-ambiguous",
   stock_import_duplicate: "excel-duplicate",
   stock_import_invalid: "excel-row",
@@ -75,11 +76,11 @@ export async function POST(request) {
   try {
     const form = await request.formData();
     const file = form.get("file");
-    if (!(file instanceof File) || !file.size || !file.name.toLowerCase().endsWith(".xlsx")) {
+    if (!(file instanceof File) || !file.size || !/\.(xlsx|numbers)$/i.test(file.name)) {
       return finish(request, "excel-file");
     }
     if (file.size > maxStockExcelBytes) return finish(request, "excel-size");
-    entries = await readStockExcel(new Uint8Array(await file.arrayBuffer()));
+    entries = await readStockExcel(new Uint8Array(await file.arrayBuffer()), file.name.toLowerCase().endsWith(".numbers"));
   } catch (error) {
     return error instanceof StockExcelError ? finish(request, error.code, { line: error.line })
       : finish(request, "excel-file");
@@ -92,3 +93,4 @@ export async function POST(request) {
   if (error) return finish(request, importErrors[error.message] || "excel-error", { line: error.details });
   return finish(request, "excel-saved", { added: data.added, changed: data.changed, unchanged: data.unchanged });
 }
+

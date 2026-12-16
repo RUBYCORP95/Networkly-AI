@@ -1,0 +1,27 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readSheet } from "read-excel-file/node";
+import { workbookExcel } from "../lib/crm/finance-exports.js";
+import { stockExcel, readStockExcel } from "../lib/consultant/stock-excel.mjs";
+
+const parse = (...rows) => readStockExcel(workbookExcel([["Stock", rows]]));
+const headers = ["Référence", "Quantité"];
+
+test("two-column template and text codes", async () => {
+  assert.deepEqual(await readSheet(Buffer.from(stockExcel("template")), 1), [headers]);
+  assert.deepEqual(await parse(headers, ["008", 0]), [{ source_row: 2, reference: "008", quantity: 0 }]);
+});
+
+test("ignore legacy name and sharing fields", async () => {
+  assert.deepEqual(await readStockExcel(stockExcel("mine", [
+    { reference: "ABC", product_name: "Ancien", quantity: 3, shared: true },
+  ])), [{ source_row: 2, reference: "ABC", quantity: 3 }]);
+});
+
+test("reject missing codes, fractional quantities and duplicates", async () => {
+  await assert.rejects(parse(["Produit", "Quantité"], ["Savon", 2]), { code: "excel-headers" });
+  await assert.rejects(parse(headers, ["", 2]), { code: "excel-row", line: 2 });
+  await assert.rejects(parse(headers, ["A", 1.5]), { code: "excel-row" });
+  await assert.rejects(parse(headers, ["A", 1], [" a ", 2]), { code: "excel-duplicate", line: 3 });
+  await assert.rejects(readStockExcel(stockExcel("template"), true), { code: "excel-file" });
+});
