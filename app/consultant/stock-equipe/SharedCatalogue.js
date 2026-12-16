@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { groupStock } from "./group-stock.mjs";
+import { useMemo, useState } from "react";
 import { Package } from "lucide-react";
 import { requestStockItem } from "./actions";
 import styles from "../consultant.module.css";
@@ -13,11 +14,12 @@ export default function SharedCatalogue({ products }) {
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("");
   const [sort, setSort] = useState("az");
+  const groups = useMemo(() => groupStock(products), [products]);
   if (!products.length) return <p>Aucun produit n’est partagé pour le moment.</p>;
   const categories = [...new Set(products.map(item => item.category))].sort(compare);
   const search = normalize(query);
-  const results = products.filter(item => (!category || category === item.category) &&
-    normalize(item.product_name + " " + (item.reference || "")).includes(search)
+  const results = groups.filter(item => (!category || category === item.category) &&
+    item.offers.some(offer => normalize(offer.product_name + " " + (offer.reference || "")).includes(search))
   ).sort((a, b) => {
     const name = compare(a.product_name, b.product_name);
     if (sort === "category") return compare(a.category, b.category) || name;
@@ -50,10 +52,13 @@ export default function SharedCatalogue({ products }) {
           </span>
           <small>{item.category}{item.reference && " · Réf. " + item.reference}</small>
           <strong>{item.product_name}</strong>
-          <span>{item.owner_name}{item.department && " · " + item.department}</span>
+          <strong>Stock total · {item.quantity}</strong>
+          <span>{item.offers.map(offer => <span key={offer.id} className={stock.owner}>
+            {offer.owner_name}{offer.department && " · " + offer.department}
+          </span>)}</span>
         </summary>
-        <div className={stock.info}>
-          <strong>{item.mine ? "Mon stock" : item.owner_name}</strong>
+        {item.offers.map(item => <div key={item.id} className={stock.info}>
+          <strong>{item.owner_name}{item.mine && " · Mon stock"}</strong>
           <p>{item.city ? item.city + " (" + item.department + ")" : item.department ? "Département " + item.department : "Ville non renseignée"}</p>
           {item.phone && <p><a href={"tel:" + item.phone}>{item.phone}</a></p>}
           {item.email && <p><a href={"mailto:" + item.email}>{item.email}</a></p>}
@@ -63,9 +68,9 @@ export default function SharedCatalogue({ products }) {
             <input type="hidden" name="id" value={item.id} />
             <label>Quantité souhaitée<input name="quantity" type="number" min={1} max={item.quantity} defaultValue={1} required /></label>
             <label>Message au consultant (facultatif)<textarea name="message" maxLength={500} rows={2} /></label>
-            <button type="submit">Envoyer la demande</button>
+            <button type="submit">Demander à {item.owner_name}</button>
           </form>}
-        </div>
+        </div>)}
       </details>
     </li>)}</ul>
   </>;

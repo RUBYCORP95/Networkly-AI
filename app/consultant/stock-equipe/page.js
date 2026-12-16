@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { imageUrl } from "../../../lib/public-catalogue/visuals.mjs";
+import stockPhotos from "./stock-photos.json";
 import SharedCatalogue from "./SharedCatalogue";
 import { catalogueContact } from "../../../lib/public-catalogue/model.mjs";
 import { stockLocation } from "./location.mjs";
@@ -95,7 +96,7 @@ export default async function Page({ searchParams }) {
   for (let i = 0; i < owners.length; i += 100) {
     const ids = owners.slice(i, i + 100);
     const [profiles, catalogues] = await Promise.all([
-      db.from("crm_seller_profiles").select("owner_id,address,email,phone").in("owner_id", ids),
+      db.from("crm_seller_profiles").select("owner_id,name,address,email,phone").in("owner_id", ids),
       db.from("public_catalogues").select("owner_id,contact_email,contact_phone")
         .eq("enabled", true).in("owner_id", ids),
     ]);
@@ -103,7 +104,7 @@ export default async function Page({ searchParams }) {
     for (const profile of profiles.data ?? []) {
       const config = active.get(profile.owner_id);
       const { email, phone } = config ? catalogueContact(config, profile) : {};
-      contacts.set(profile.owner_id, { ...stockLocation(profile.address), email, phone });
+      contacts.set(profile.owner_id, { ...stockLocation(profile.address), professionalName: profile.name?.trim(), email, phone });
     }
   }
   const catalogue = shared?.length ? await loadRows(() => db.from("public_catalogue_products")
@@ -118,11 +119,16 @@ export default async function Page({ searchParams }) {
   }
   function visual(item) {
     const product = key(item.reference) ? byReference.get(key(item.reference)) : byName.get(key(item.product_name));
-    return { photo: imageUrl(product?.photo_url)?.href, category: product?.category || "Sans catégorie" };
+    const ref = key(item.reference);
+    const fallback = ref && Object.hasOwn(stockPhotos, ref) ? stockPhotos[ref] : undefined;
+    return { photo: imageUrl(product?.photo_url)?.href || fallback, category: product?.category || "Sans catégorie" };
   }
-  const products = (shared ?? []).map(({ owner_id, ...item }) => ({
-    ...item, ...visual(item), mine: owner_id === userId, ...contacts.get(owner_id),
-  }));
+  const products = (shared ?? []).map(({ owner_id, ...item }) => {
+    const { professionalName, ...contact } = contacts.get(owner_id) ?? {};
+    const owner_name = item.owner_name === "Consultant TESAMI" && professionalName && !professionalName.includes("@")
+      ? professionalName : item.owner_name;
+    return { ...item, owner_name, ...visual(item), mine: owner_id === userId, ...contact };
+  });
   const consultantIds = [...new Set((requests ?? []).map(item => item.owner_id === userId ? item.requester_id : item.owner_id))];
   const otherConsultants = consultantIds.length
     ? await db.from("lead_team_memberships").select("user_id,applicant_name").in("user_id", consultantIds)
