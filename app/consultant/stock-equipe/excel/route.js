@@ -47,8 +47,8 @@ export async function GET(request) {
   const db = createAdminSupabase();
   let rows;
   if (kind === "template") {
-    rows = await loadRows(() => db.from("public_catalogue_products").select("reference,title,format")
-      .eq("visible", true).eq("verified", true).order("reference").order("id"));
+    rows = await loadRows(() => db.from("stock_import_products").select("reference,title,format")
+      .order("reference").order("id"));
   } else {
     rows = kind === "mine"
       ? await loadRows(() => db.from("consultant_stock_items").select("product_name,reference,quantity,shared")
