@@ -90,7 +90,7 @@ export default async function Page({ searchParams }) {
     loadRows(() => db.from("consultant_team_stock").select("id,product_name,reference,quantity,owner_id,owner_name")
       .order("product_name").order("id")),
     loadRows(() => db.from("consultant_stock_requests")
-      .select("id,owner_id,requester_id,quantity,message,response,status,consultant_stock_items(product_name)")
+      .select("id,stock_id,owner_id,requester_id,quantity,message,response,status,consultant_stock_items(product_name)")
       .or("requester_id.eq." + userId + ",owner_id.eq." + userId)
       .order("created_at", { ascending: false }).order("id")),
   ]);
@@ -126,11 +126,14 @@ export default async function Page({ searchParams }) {
     const fallback = ref && Object.hasOwn(stockPhotos, ref) ? stockPhotos[ref] : undefined;
     return { photo: imageUrl(product?.photo_url)?.href || fallback, category: product?.category || "Sans catégorie" };
   }
+  const pending = new Set((requests ?? [])
+    .filter(row => row.requester_id === userId && row.status === "pending")
+    .map(row => row.stock_id));
   const products = (shared ?? []).map(({ owner_id, ...item }) => {
     const { professionalName, ...contact } = contacts.get(owner_id) ?? {};
     const owner_name = item.owner_name === "Consultant TESAMI" && professionalName && !professionalName.includes("@")
       ? professionalName : item.owner_name;
-    return { ...item, owner_name, ...visual(item), mine: owner_id === userId, ...contact };
+    return { ...item, pending: pending.has(item.id), owner_name, ...visual(item), mine: owner_id === userId, ...contact };
   });
   const consultantIds = [...new Set((requests ?? []).map(item => item.owner_id === userId ? item.requester_id : item.owner_id))];
   const otherConsultants = consultantIds.length
