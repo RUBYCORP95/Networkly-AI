@@ -1,3 +1,4 @@
+import Notifications from "./Notifications";
 import Link from "next/link";
 import { Boxes, Briefcase, ChartNoAxesCombined, CalendarDays, CreditCard, FileText, Gift, GraduationCap, MapPin, Sparkles, Tag, Truck, Users } from "lucide-react";
 import { createServerSupabase } from "../../lib/supabase/server";
@@ -50,6 +51,7 @@ export default async function ConsultantPage() {
     <main className={styles.page}>
       <Link href="/">← Tableau de bord</Link>
       <h1>Espace Consultant</h1>
+      <Notifications />
       {sections.map(section => (
         <section key={section.title}>
           <h2>{section.title}</h2>

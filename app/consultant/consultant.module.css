@@ -239,3 +239,10 @@ main.crmPage {
   flex: none;
   padding: 6px 10px;
 }
+
+.alertHeader, .alertList a { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: #5634a8; }
+.alertHeader strong { margin-right: auto; }
+.alertList { max-height: 245px; overflow: auto; margin-top: 12px; }
+.alertList a { padding: 12px; justify-content: space-between; border-top: 1px solid #ded6f2; text-decoration: none; overflow-wrap: anywhere; color: #574e69; }
+.alertList a[data-unread="true"] { background: #f5f1ff; color: #45208e; font-weight: 650; }
+.alertList a:hover span, .alertList a:focus-visible span { text-decoration: underline; }
