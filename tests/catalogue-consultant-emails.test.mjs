@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { sendPendingCatalogueConsultantEmails } from "../lib/crm/catalogue-consultant-emails.mjs";
+import { sendPendingCatalogueConsultantEmails, sendConsultantAlerts } from "../lib/crm/catalogue-consultant-emails.mjs";
 
 test("notifies the consultant, deduplicates accepted sends and retries transient failures", async t => {
   const priorKey = process.env.BREVO_TRANSACTIONAL_API_KEY;
@@ -58,4 +58,40 @@ test("notifies the consultant, deduplicates accepted sends and retries transient
   assert.equal(updates.get("order-3").state, "queued");
   assert.ok(updates.get("order-3").next_at);
   assert.equal(updates.get("order-4").state, "failed");
+});
+
+test("consultant alerts link to the right section and retry without changing delivery ID", async t => {
+  const prior = process.env.BREVO_TRANSACTIONAL_API_KEY;
+  process.env.BREVO_TRANSACTIONAL_API_KEY = "fixture";
+  t.after(() => {
+    if (prior === undefined) delete process.env.BREVO_TRANSACTIONAL_API_KEY;
+    else process.env.BREVO_TRANSACTIONAL_API_KEY = prior;
+  });
+  const jobs = ["account", "order", "pending", "accepted", "declined", "cancelled"]
+    .map(event => ({ id: event, event, recipient: event + "@example.org", attempts: 1 }));
+  const payloads = [];
+  t.mock.method(globalThis, "fetch", async (_, options) => {
+    payloads.push(JSON.parse(options.body));
+    return new Response(null, { status: payloads.length === 1 ? 503 : 201 });
+  });
+  const db = {
+    from(table) {
+      assert.equal(table, "consultant_alert_emails");
+      return { update() { return this; }, eq() { return this; }, lte() { return this; } };
+    },
+    rpc(name) {
+      assert.equal(name, "claim_consultant_alert_emails");
+      return { data: jobs };
+    },
+  };
+  assert.deepEqual(await sendConsultantAlerts(db), { sent: 5, failed: 0 });
+  for (const [i, job] of jobs.entries()) {
+    const path = i === 0 ? "/admin/consultants" : i === 1 ? "/consultant/clients?view=orders" : "/consultant/stock-equipe#demandes";
+    assert.ok(payloads[i].textContent.endsWith(path));
+    assert.deepEqual(payloads[i].to, [{ email: job.recipient }]);
+  }
+  jobs.splice(1);
+  jobs[0].attempts++;
+  assert.equal((await sendConsultantAlerts(db)).sent, 1);
+  assert.equal(payloads.at(-1).headers.IdempotencyKey, payloads[0].headers.IdempotencyKey);
 });
