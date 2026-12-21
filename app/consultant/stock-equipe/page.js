@@ -14,6 +14,7 @@ import { createAdminSupabase } from "../../../lib/supabase/admin";
 import { createServerSupabase } from "../../../lib/supabase/server";
 import styles from "../consultant.module.css";
 import { addStockItem, resolveStockRequest } from "./actions";
+import { stockContacts } from "../../../lib/consultant/stock-contacts.mjs";
 import { loadRows } from "./queries.mjs";
 
 export const metadata = { title: "Stock d’équipe · TESAMI" };
@@ -58,10 +59,11 @@ function StockFields({ item }) {
   </>;
 }
 
-function RequestCard({ item, received, consultantName }) {
+function RequestCard({ item, received, contact }) {
   return <li>
     <strong>{item.consultant_stock_items?.product_name}</strong>
-    <p>{received ? "Reçue de " : "Envoyée à "}{consultantName} · {item.quantity} unité{item.quantity > 1 ? "s" : ""} · {requestStates[item.status]}</p>
+    <p>{received ? "Reçue de " : "Envoyée à "}{contact?.name || "Consultant TESAMI"} · {item.quantity} unité{item.quantity > 1 ? "s" : ""} · {requestStates[item.status]}</p>
+    {received && <p>{contact?.phone ? <a href={"tel:" + contact.phone}>{contact.phone}</a> : "Téléphone non renseigné"}</p>}
     {item.message && <p>{item.message}</p>}
     {item.response && <p>{item.response}</p>}
     {item.status === "pending" && <form className={styles.form}
@@ -132,11 +134,7 @@ export default async function Page({ searchParams }) {
       ? professionalName : item.owner_name;
     return { ...item, owner_name, ...visual(item), mine: owner_id === userId, ...contact };
   });
-  const consultantIds = [...new Set((requests ?? []).map(item => item.owner_id === userId ? item.requester_id : item.owner_id))];
-  const otherConsultants = consultantIds.length
-    ? await db.from("lead_team_memberships").select("user_id,applicant_name").in("user_id", consultantIds)
-    : { data: [] };
-  const names = new Map((otherConsultants.data ?? []).map(item => [item.user_id, item.applicant_name]));
+  const participants = await stockContacts(db, requests ?? [], userId);
   const hasLine = typeof line === "string" && /^[1-9]\d{0,3}$/.test(line);
   const hasCounts = [added, changed, unchanged].every(value => typeof value === "string" && /^\d{1,4}$/.test(value));
   const notice = id => id === section && Object.hasOwn(messages, result) ? <p className={styles.notice} role="status">
@@ -198,7 +196,7 @@ export default async function Page({ searchParams }) {
       {requests ? requests.length ? <ul className={styles.trips}>{requests.map(item => {
         const received = item.owner_id === userId;
         const otherId = received ? item.requester_id : item.owner_id;
-        return <RequestCard key={item.id} item={item} received={received} consultantName={names.get(otherId) || "Consultant TESAMI"} />;
+        return <RequestCard key={item.id} item={item} received={received} contact={participants.get(otherId)} />;
       })}</ul> : <p>Aucune demande pour le moment.</p> : <p role="alert">Les demandes sont temporairement indisponibles.</p>}
     </section>
   </main>;
