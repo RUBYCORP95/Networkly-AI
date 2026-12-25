@@ -8,6 +8,7 @@ export const metadata = { title: "Espace Consultant · TESAMI" };
 
 const sections = [
   { title: "Clients", links: [
+    ["/consultant/stock", "Stock communautaire", "Gère tes produits et réserve auprès du réseau.", Briefcase],
     ["/consultant/catalogue", "Mon catalogue", "Partage ton catalogue Chogan et suis ses commandes.", Gift],
     ["/consultant/codes-promo", "Codes promo", "Crée des offres pour ton catalogue public.", Tag],
     ["/consultant/clients", "Mes clients et rappels", "Gère tes fiches, anniversaires et relances.", Users],
