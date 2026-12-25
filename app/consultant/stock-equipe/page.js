@@ -1,3 +1,4 @@
+import StockTabs from "../StockTabs";
 import { randomUUID } from "node:crypto";
 import { imageUrl } from "../../../lib/public-catalogue/visuals.mjs";
 import stockPhotos from "./stock-photos.json";
@@ -149,11 +150,7 @@ export default async function Page({ searchParams }) {
   return <main className={styles.page}>
     <Link href="/consultant">← Espace Consultant</Link>
     <h1>Stock d’équipe</h1>
-    <nav className={styles.orderActions} aria-label="Sections du stock">
-      <a href="#mon-stock">Mon stock</a>
-      <a href="#stock-equipe">Stock partagé</a>
-      <a href="#demandes">Mes demandes</a>
-    </nav>
+    <StockTabs />
 
     <section id="mon-stock" className={styles.panel}>
       <h2>Mon stock</h2>
