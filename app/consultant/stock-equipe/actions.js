@@ -68,20 +68,21 @@ export async function saveStockRows(rows) {
   return saved;
 }
 
-export async function requestStockItem(form) {
+export async function requestStockItem(_previous, form) {
   const { db, userId } = await consultantStock();
   const id = form.get("id");
   const quantity = integer(form.get("quantity"), 1, 9999999);
   const message = field(form, "message", 500);
   if (typeof id !== "string" || !hostUuid.test(id) || quantity === null || message === null) {
-    finish("invalid", "stock-equipe");
+    return "invalid";
   }
 
   const { data, error } = await db.rpc("request_consultant_stock", {
     requester: userId, item_id: id, requested_quantity: quantity, request_message: message,
   });
   const result = error || !["requested", "duplicate", "unavailable"].includes(data) ? "error" : data;
-  finish(result, result === "requested" ? "demandes" : "stock-equipe");
+  if (result === "requested" || result === "duplicate") revalidatePath(path);
+  return result;
 }
 
 export async function resolveStockRequest(status, form) {

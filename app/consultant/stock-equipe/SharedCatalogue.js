@@ -1,7 +1,7 @@
 "use client";
 
 import { groupStock } from "./group-stock.mjs";
-import { useMemo, useState } from "react";
+import { useActionState, useMemo, useState } from "react";
 import { Package } from "lucide-react";
 import { requestStockItem } from "./actions";
 import styles from "../consultant.module.css";
@@ -64,14 +64,36 @@ export default function SharedCatalogue({ products }) {
           {item.email && <p><a href={"mailto:" + item.email}>{item.email}</a></p>}
           {!item.phone && !item.email && <p>Coordonnées non publiées</p>}
           <p>Quantité disponible · {item.quantity}</p>
-          {!item.mine && <form className={styles.form} action={requestStockItem}>
-            <input type="hidden" name="id" value={item.id} />
-            <label>Quantité souhaitée<input name="quantity" type="number" min={1} max={item.quantity} defaultValue={1} required /></label>
-            <label>Message au consultant (facultatif)<textarea name="message" maxLength={500} rows={2} /></label>
-            <button type="submit">Demander à {item.owner_name}</button>
-          </form>}
+          {!item.mine && (item.pending
+            ? <p role="status" className={styles.notice}>Demande envoyée à {item.owner_name} · En attente de réponse</p>
+            : <StockRequest item={item} />)}
         </div>)}
       </details>
     </li>)}</ul>
   </>;
+}
+
+function StockRequest({ item }) {
+  const [result, submit, sending] = useActionState(requestStockItem, null);
+  const [quantity, setQuantity] = useState("1");
+  const [message, setMessage] = useState("");
+  const feedback = {
+    requested: "Demande envoyée.",
+    duplicate: "Une demande est déjà en attente.",
+    invalid: "Vérifie la quantité et le message.",
+    unavailable: "Cette quantité n’est plus disponible.",
+    error: "Envoi impossible. Réessaie dans un instant.",
+  };
+
+  return <form className={styles.form} action={submit}>
+    <input type="hidden" name="id" value={item.id} />
+    <label>Quantité souhaitée<input name="quantity" type="number" min={1} max={item.quantity}
+      value={quantity} onChange={event => setQuantity(event.target.value)} readOnly={sending} required /></label>
+    <label>Message au consultant (facultatif)<textarea name="message" maxLength={500} rows={2}
+      value={message} onChange={event => setMessage(event.target.value)} readOnly={sending} /></label>
+    <button type="submit" disabled={sending}>
+      {sending ? "Envoi…" : "Demander à " + item.owner_name}
+    </button>
+    <span role="status">{!sending && feedback[result]}</span>
+  </form>;
 }
