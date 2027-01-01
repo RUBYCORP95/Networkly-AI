@@ -19,7 +19,25 @@ const ideas = [
   ["Bois ou fleurs ?", "Imagine une balade en forêt et un jardin en fleurs. Laquelle de ces ambiances aimerais-tu retrouver dans un parfum ?"],
   ["Par où commencer ?", "Tu veux savoir comment débuter comme consultant indépendant Chogan ? Écris-moi pour parler du temps à prévoir, des coûts et des commissions."],
   ["La note de trop", "Pour bien te conseiller, je commence par ce que tu évites. Quelle note te fait immédiatement reposer un flacon ?"],
-  ["Une soirée en parfum", "Pour sortir ce soir, tu porterais quelque chose de discret ou un parfum qui laisse un sillage marqué ?"]
+  ["Une soirée en parfum", "Pour sortir ce soir, tu porterais quelque chose de discret ou un parfum qui laisse un sillage marqué ?"],
+  ["Le parfum du dimanche", "Imagine un matin sans réveil. Tu choisirais une odeur de linge frais, de café ou de fleur d’oranger ?"],
+  ["Ton duo de saison", "Donne-moi une note fraîche et une note chaude que tu aimes. Je cherche un parfum Chogan qui les réunit."],
+  ["Une touche de voyage", "Si tu pouvais mettre une destination en flacon, ce serait laquelle ? Décris son odeur sans donner son nom, je tente de deviner."],
+  ["Que coûte le démarrage ?", "Tu envisages la vente indépendante ? Écris-moi FRAIS pour qu’on passe en revue les dépenses à prévoir avant toute décision."],
+  ["Le parfum du premier rendez-vous", "Tu te souviens du parfum que tu portais à votre première rencontre ? Raconte-moi ce souvenir en un mot."],
+  ["Trois temps pour un parfum", "Les notes de tête arrivent en premier, puis le cœur se révèle et le fond persiste. Quel moment préfères-tu ?"],
+  ["Un projet à ton rythme", "Tu as quelques heures libres par semaine ? On peut regarder ensemble comment se répartissent conseil, commandes et suivi client."],
+  ["Un parfum pour deux", "À qui empruntes-tu parfois son parfum ? Si tu cherches une senteur à partager, donne-moi vos deux notes préférées."],
+  ["Une question suffit", "Envie de découvrir mon activité sans t’engager ? Demande-moi comment se passe une semaine de vente de parfums."],
+  ["Ta famille olfactive", "Agrumes, fleurs, bois ou épices ? Choisis une famille et je te conseille une piste à essayer."],
+  ["Quel flacon dans ta valise ?", "Tu pars demain avec un seul parfum. Lequel emportes-tu et pourquoi ?"],
+  ["Le plaisir de conseiller", "Tu aimes aider tes proches à choisir un cadeau ? Je peux te montrer comment je prépare une sélection de parfums selon les goûts et le budget."],
+  ["Ton avis après quelques heures", "Si tu as testé un parfum Chogan récemment, quelle note as-tu remarquée en fin de journée ? Ton retour m’aide à affiner mes conseils."],
+  ["Le défi des trois indices", "Donne-moi une couleur, un lieu et une saison. Je te réponds avec une famille de parfums à explorer."],
+  ["Un premier atelier", "Si tu organisais une découverte parfum, tu préférerais un café à deux ou une soirée entre amis ? Je peux t’expliquer les deux formats."],
+  ["La douceur des épices", "Cannelle, cardamome ou poivre rose ? Laquelle de ces épices aimerais-tu retrouver dans ton prochain parfum ?"],
+  ["Une victoire à partager", "Un premier conseil donné, une nouvelle personne rencontrée ou une peur dépassée… De quoi es-tu fier aujourd’hui ?"],
+  ["Demain, on teste quoi ?", "Vote pour la prochaine sélection Chogan. Écris A pour les parfums frais ou B pour les senteurs gourmandes."]
 ];
 const colors = [["#422237","#ae6660"],["#103b38","#609681"],["#282550","#8271ad"],["#783725","#c98249"]];
 function draw(canvas, title, signature, index, story, photo, income) {
@@ -66,7 +84,20 @@ function draw(canvas, title, signature, index, story, photo, income) {
 }
 
 export default function Daily(){
-  const [bottle,setBottle]=useState(0);
+  const [slot,setSlot]=useState(0);
+  return <main className="dailyStudio">
+    <a href="/consultant">← Espace Consultant</a>
+    <h1>Les deux publications du jour</h1>
+    <p>Deux idées par jour pendant 18 jours. Personnalise chaque publication avant de la partager.</p>
+    <div style={{display:"flex",gap:10}}>
+      {["Matin","Soir"].map((name,i)=><button key={name} aria-pressed={slot===i} style={{background:slot===i?"#46283c":"white",color:slot===i?"white":"#46283c"}} onClick={()=>setSlot(i)}>{name}</button>)}
+    </div>
+    {[0,1].map(i=><div hidden={slot!==i} key={i}><Editor slot={i}/></div>)}
+  </main>;
+}
+
+function Editor({slot}){
+  const [bottle,setBottle]=useState(slot);
   const [photo,setPhoto]=useState(null);
   useEffect(()=>{
     const img=new Image();
@@ -91,7 +122,8 @@ export default function Daily(){
     return ()=>clearInterval(timer);
   },[]);
   const seed=Array.from(signature).reduce((n,ch)=>n+ch.codePointAt(0),0);
-  const index=(day+offset)%ideas.length;
+  const base=day%18+slot*18;
+  const index=(base+offset)%ideas.length;
   const [title,body]=drafts[index] || ideas[index];
   useEffect(()=>{
     if(canvas.current && photo) draw(canvas.current,title,signature,index+seed,story,photo,index===0 || title.includes("€"));
@@ -111,18 +143,15 @@ export default function Daily(){
   function download(){
     const a=document.createElement("a");
     a.href=canvas.current.toDataURL();
-    a.download=story?"story.png":"publication.png";
+    a.download=(slot?"soir-":"matin-")+(story?"story.png":"publication.png");
     a.click();
   }
   if(day===null)return null;
-  return <main className="dailyStudio">
+  return <>
     <style>{'.dailyStudio{max-width:980px;margin:auto;padding:24px;color:#332336;background:#faf6f0;border-radius:22px;font:16px/1.5 system-ui}.dailyStudio section{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,315px),1fr));gap:26px}.dailyStudio :is(input,textarea,select,button){box-sizing:border-box;width:100%;padding:12px;border:1px solid #dbcac8;background:white;color:#332336;border-radius:12px;font:inherit;margin:5px 0 14px}.dailyStudio button{cursor:pointer;background:#46283c;color:white}.dailyStudio button:disabled{opacity:.5}.dailyStudio canvas{display:block;width:100%;max-height:62vh;object-fit:contain;margin-bottom:12px}.dailyStudio h1{font:40px Georgia;margin:18px 0}.dailyStudio a{color:inherit}'}</style>
-    <a href="/consultant">← Espace Consultant</a>
-    <h1>Publication du jour</h1>
-    <p>Une idée chaque jour sur un cycle de 18 jours. Ajoute une anecdote personnelle ou une référence que tu connais.</p>
     <section><div>
       <button onClick={()=>setOffset((offset+1)%ideas.length)}>Autre idée · {index+1} / {ideas.length} →</button>
-      <label>Thème<select value={index} onChange={e=>setOffset((Number(e.target.value)-day%ideas.length+ideas.length)%ideas.length)}>
+      <label>Thème<select value={index} onChange={e=>setOffset((Number(e.target.value)-base+ideas.length)%ideas.length)}>
         {ideas.map(([name],i)=><option key={name} value={i}>{name}</option>)}
       </select></label>
       <label>Flacon Olfazeta<select value={bottle} onChange={e=>{if(Number(e.target.value)!==bottle)setPhoto(null);setBottle(Number(e.target.value));}}>
@@ -141,7 +170,7 @@ export default function Daily(){
       <button disabled={!photo || !title.trim()} onClick={download}>Télécharger le visuel PNG</button>
       <small>Publie le visuel dans ton application et colle la légende. Les modifications restent disponibles jusqu’à la fermeture ou au rechargement de cette page.</small>
     </div></section>
-  </main>;
+  </>;
 }
 
 // Photos catalogue parfum-inspiration.com, Olfazeta 70 ml
